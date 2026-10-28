@@ -2,17 +2,20 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@600;700&family=Noto+Sans+SC:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
-/* Layout: one reading column (dispatch-log feel): status strip, round timeline, chart, tables, findings. */
+/* Layout: one reading column (dispatch-log feel) with a contents strip; project design first, then the three rounds. */
 :root {
   --bg: #f7f8f7;
   --surface: #ffffff;
+  --sunk: #eef1f0;
   --ink: #1d2328;
   --ink-2: #4a545c;
-  --ink-3: #7a858d;
+  --ink-3: #6f7a82;
   --rule: #dfe3e2;
-  --accent: #b5481a;          /* emergency orange, used for MA and key figures */
+  --accent: #b5481a;
   --ma: #c2571a;
   --noneg: #2f6db3;
+  --strong: #a8263a;
+  --fast: #2f7a64;
   --good: #2e7d4f;
   --warn: #9a6a00;
   --good-bg: #e6f2ea;
@@ -23,27 +26,36 @@
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
-  --bg: #16191d; --surface: #1e2227; --ink: #e8ebed; --ink-2: #b6bec4; --ink-3: #87919a; --rule: #333a41;
-  --accent: #e0814b; --ma: #cf6f37; --noneg: #5592d6; --good: #6cc08f; --warn: #d9a93a;
+  --bg: #16191d; --surface: #1e2227; --sunk: #191c20; --ink: #e8ebed; --ink-2: #b6bec4; --ink-3: #8e98a0; --rule: #333a41;
+  --accent: #e0814b; --ma: #cf6f37; --noneg: #5592d6; --strong: #e06a7c; --fast: #5fb89c; --good: #6cc08f; --warn: #d9a93a;
   --good-bg: #1d3227; --warn-bg: #3a3120; color-scheme: dark; } }
 :root[data-theme="dark"] {
-  --bg: #16191d; --surface: #1e2227; --ink: #e8ebed; --ink-2: #b6bec4; --ink-3: #87919a; --rule: #333a41;
-  --accent: #e0814b; --ma: #cf6f37; --noneg: #5592d6; --good: #6cc08f; --warn: #d9a93a;
+  --bg: #16191d; --surface: #1e2227; --sunk: #191c20; --ink: #e8ebed; --ink-2: #b6bec4; --ink-3: #8e98a0; --rule: #333a41;
+  --accent: #e0814b; --ma: #cf6f37; --noneg: #5592d6; --strong: #e06a7c; --fast: #5fb89c; --good: #6cc08f; --warn: #d9a93a;
   --good-bg: #1d3227; --warn-bg: #3a3120; color-scheme: dark; }
 
-body { background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 15.5px; line-height: 1.7; }
-.wrap { max-width: 860px; margin: 0 auto; padding-inline: 20px; padding-block: 40px 72px; display: grid; gap: 44px; }
+body { background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 15.5px; line-height: 1.75; }
+.wrap { max-width: 880px; margin: 0 auto; padding-inline: 20px; padding-block: 40px 72px; display: grid; gap: 52px; }
 h1, h2 { font-family: var(--display); text-wrap: balance; line-height: 1.3; margin: 0; }
 h1 { font-size: clamp(1.8rem, 4.5vw, 2.5rem); }
-h2 { font-size: 1.35rem; }
-h3 { font-size: 1rem; margin: 0; }
-p { margin: 0; max-width: 66ch; }
-section { display: grid; gap: 16px; min-width: 0; }
+h2 { font-size: 1.4rem; display: flex; gap: 12px; align-items: baseline; }
+h2 .no { font-family: var(--mono); font-size: .85rem; color: var(--accent); font-weight: 500; }
+h3 { font-size: 1.02rem; margin: 0; }
+p { margin: 0; max-width: 68ch; }
+ul, ol { margin: 0; padding-left: 1.3em; display: grid; gap: 4px; max-width: 68ch; }
+section { display: grid; gap: 16px; min-width: 0; scroll-margin-top: 16px; }
+.sub { display: grid; gap: 10px; min-width: 0; }
 .eyebrow { font-family: var(--mono); font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
 .lede { font-size: 1.08rem; color: var(--ink-2); }
-.num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
-.pos { color: var(--good); font-weight: 600; }
 .muted { color: var(--ink-3); }
+.note { color: var(--ink-2); font-size: .93rem; }
+code { font-family: var(--mono); font-size: .86em; background: var(--sunk); padding: 1px 5px; border-radius: 3px; }
+a { color: var(--accent); }
+
+.toc { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 2px 24px; padding: 16px 18px; background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; }
+.toc a { color: var(--ink-2); text-decoration: none; font-size: .93rem; display: flex; gap: 10px; padding: 3px 0; }
+.toc a:hover, .toc a:focus-visible { color: var(--accent); }
+.toc span { font-family: var(--mono); color: var(--accent); font-size: .82rem; min-width: 1.6em; padding-top: 2px; }
 
 .status { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
 .chip { border-radius: 8px; padding: 14px 16px; display: grid; gap: 4px; }
@@ -54,22 +66,48 @@ section { display: grid; gap: 16px; min-width: 0; }
 .chip.warn b { color: var(--warn); }
 .chip span { color: var(--ink-2); font-size: .92rem; }
 
-.rounds { display: grid; gap: 0; border-left: 2px solid var(--rule); margin-left: 8px; }
+.figure-img { background: #fff; border: 1px solid var(--rule); border-radius: 8px; padding: 10px; }
+.figure-img img { display: block; width: 100%; height: auto; }
+
+.agents { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; }
+.agent { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 14px 16px; display: grid; gap: 6px; align-content: start; min-width: 0; }
+.agent .model { font-family: var(--mono); font-size: .8rem; }
+.agent .model.s { color: var(--strong); }
+.agent .model.f { color: var(--fast); }
+.agent .model.c { color: var(--ink-3); }
+.agent p { font-size: .92rem; color: var(--ink-2); }
+
+.steps { display: grid; gap: 10px; counter-reset: s; }
+.step { display: grid; grid-template-columns: 30px 1fr; gap: 10px; }
+.step::before { counter-increment: s; content: counter(s); font-family: var(--mono); color: var(--accent); font-weight: 500; }
+.step div { display: grid; gap: 2px; min-width: 0; }
+.step p { color: var(--ink-2); font-size: .94rem; }
+
+.rounds { display: grid; border-left: 2px solid var(--rule); margin-left: 8px; }
 .round { position: relative; padding: 0 0 22px 22px; display: grid; gap: 6px; }
 .round::before { content: ""; position: absolute; left: -7px; top: 6px; width: 12px; height: 12px; border-radius: 50%; background: var(--surface); border: 2px solid var(--ink-3); }
 .round.final::before { border-color: var(--accent); background: var(--accent); }
 .round .tag { font-family: var(--mono); font-size: .8rem; color: var(--ink-3); }
-.round ul { margin: 0; padding-left: 1.2em; color: var(--ink-2); }
+.round ul { color: var(--ink-2); }
 
 .table-box { overflow-x: auto; border: 1px solid var(--rule); border-radius: 8px; background: var(--surface); }
-table { border-collapse: collapse; width: 100%; font-size: .92rem; }
-th, td { padding: 9px 12px; text-align: left; border-bottom: 1px solid var(--rule); white-space: nowrap; }
-th { font-weight: 500; color: var(--ink-3); font-size: .82rem; }
+table { border-collapse: collapse; width: 100%; font-size: .91rem; }
+th, td { padding: 9px 12px; text-align: left; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font-weight: 500; color: var(--ink-3); font-size: .82rem; white-space: nowrap; }
 tr:last-child td { border-bottom: none; }
-td.n, th.n { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+td.n, th.n { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.c, th.c { text-align: center; font-family: var(--mono); }
 td.hl { color: var(--accent); font-weight: 600; }
+td.nw { white-space: nowrap; }
 td.n .ci { display: block; font-size: .8rem; }
-caption { caption-side: bottom; text-align: left; padding: 10px 12px; color: var(--ink-3); font-size: .82rem; white-space: normal; }
+caption { caption-side: bottom; text-align: left; padding: 10px 12px; color: var(--ink-3); font-size: .82rem; }
+
+details { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; }
+summary { cursor: pointer; padding: 10px 14px; font-weight: 500; font-size: .93rem; }
+summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+details[open] summary { border-bottom: 1px solid var(--rule); }
+details .body { padding: 12px 14px; display: grid; gap: 10px; }
+pre { margin: 0; overflow-x: auto; background: var(--sunk); border-radius: 6px; padding: 12px 14px; font-family: var(--mono); font-size: .8rem; line-height: 1.6; white-space: pre; }
 
 .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
 figure { margin: 0; background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 14px 14px 8px; min-width: 0; position: relative; }
@@ -81,19 +119,19 @@ svg { width: 100%; height: auto; display: block; overflow: visible; }
 
 .findings { display: grid; gap: 14px; counter-reset: f; }
 .finding { display: grid; grid-template-columns: 28px 1fr; gap: 10px; }
-.finding::before { counter-increment: f; content: counter(f); font-family: var(--mono); color: var(--accent); font-weight: 500; padding-top: 1px; }
+.finding::before { counter-increment: f; content: counter(f); font-family: var(--mono); color: var(--accent); font-weight: 500; }
 .finding div { display: grid; gap: 4px; min-width: 0; }
 .finding p { color: var(--ink-2); }
 footer { color: var(--ink-3); font-size: .85rem; border-top: 1px solid var(--rule); padding-top: 16px; }
-code { font-family: var(--mono); font-size: .88em; }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
 </style>
 
 <div class="wrap">
 
 <header style="display:grid;gap:12px">
-  <div class="eyebrow">CSYE7380 · 多智能体应急协调 · 实验记录</div>
+  <div class="eyebrow">CSYE7380 期中项目 · 多智能体应急协调</div>
   <h1>三轮协商实验对比</h1>
-  <p class="lede">同一套 agent，在有协商（MA）和去掉协商（MA-NoNeg）两种设置下比较，一共跑了三轮。第 1 轮的“协商有效”主要来自代码 bug；第 2 轮修好以后差距消失；第 3 轮找到真正的瓶颈后，协商的作用在统计上显著。</p>
+  <p class="lede">一个由 5 类、共 7 个 agent 组成的急救调度系统，在模拟城市里处理车祸、食物中毒和日常呼救。我们想回答一个问题：agent 之间的<b>协商</b>本身，能不能让更多伤员及时送到对的医院？这份报告先讲系统怎么设计、用了什么模型和 prompt，再讲三轮实验怎么一步步得到答案。</p>
 </header>
 
 <section aria-label="结论">
@@ -103,19 +141,487 @@ code { font-family: var(--mono); font-size: .88em; }
   </div>
 </section>
 
-<section>
-  <h2>每一轮做了什么</h2>
+<nav class="toc" aria-label="目录">
+  <a href="#goal"><span>1</span>项目目标和作业要求</a>
+  <a href="#idea"><span>2</span>整体思路</a>
+  <a href="#arch"><span>3</span>系统架构和 agent 分工</a>
+  <a href="#cycle"><span>4</span>一个决策周期和协商流程</a>
+  <a href="#env"><span>5</span>模拟环境和合成数据</a>
+  <a href="#model"><span>6</span>模型、SDK 和运行环境</a>
+  <a href="#prompt"><span>7</span>Prompt 设计</a>
+  <a href="#guard"><span>8</span>输出检查和兜底</a>
+  <a href="#eval"><span>9</span>对比方法和评价指标</a>
+  <a href="#rounds"><span>10</span>三轮实验过程</a>
+  <a href="#results"><span>11</span>三轮结果对比</a>
+  <a href="#lessons"><span>12</span>主要发现和局限</a>
+</nav>
+
+<!-- 1 -->
+<section id="goal">
+  <h2><span class="no">01</span>项目目标和作业要求</h2>
+  <p>作业要求用 OpenAI Agents SDK 搭建多智能体系统，模拟大规模事故时急救资源的协调，并用可衡量的指标证明 agent 之间的沟通、协调和协商带来了提升。下表是每条要求在项目里的对应做法。</p>
+  <div class="table-box">
+    <table>
+      <thead><tr><th>作业要求</th><th>我们的做法</th></tr></thead>
+      <tbody>
+        <tr><td>使用 OpenAI Agents SDK</td><td>每个 agent 都是 SDK 的 <code>Agent</code>，用 <code>Runner</code> 运行，带结构化输出（<code>output_type</code>）和只读工具（<code>function_tool</code>）</td></tr>
+        <tr><td>至少 4 个 agent：事故评估、调度、医院协调、资源分配</td><td>这 4 个都有，另加 3 个医院 agent（每家医院一个），一共 5 类 7 个</td></tr>
+        <tr><td>医院协调能接受或拒绝收治、协商资源共享</td><td>对每个送院方案回答 ACCEPT / REJECT / COUNTER（改派），最多 3 轮；同时分配区域后备医护人员</td></tr>
+        <tr><td>结构化消息：发送方、接收方、消息类型、事故编号、建议动作</td><td>每条消息都有这 5 个字段，另加原因代码、轮次和对话线程编号，全部写入日志</td></tr>
+        <tr><td>请求冲突时要协商</td><td>调度要快、医院协调要对口，两边冲突时来回改派；谈不拢或抢同一辆车时交给总指挥裁决</td></tr>
+        <tr><td>合成环境；用 LLM 等方法生成合成数据，可复现，假设写清楚</td><td>离散事件模拟器 + 固定随机种子生成事故；接警员的文字记录由 LLM 写成并缓存；全部假设写在 <code>docs/assumptions.md</code></td></tr>
+        <tr><td>证明协商带来可衡量的提升</td><td>同样的 agent 去掉协商（MA-NoNeg）做对照，配对统计检验（bootstrap 置信区间 + Wilcoxon）</td></tr>
+        <tr><td>Streamlit / Plotly 可视化</td><td>事故地图、资源面板、agent 活动、分配和协商历史、指标曲线、方法对比，可按分钟回放</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- 2 -->
+<section id="idea">
+  <h2><span class="no">02</span>整体思路</h2>
+  <div class="sub">
+    <h3>1. 用“消融实验”回答问题</h3>
+    <p>要证明协商有用，最干净的办法是保留一切、只去掉协商：同样的 agent、同样的模型、同样的 prompt、同样的事故，一组允许协商（MA），一组不允许（MA-NoNeg）。两者的差别只能来自协商。再加两个不用模型的规则方法（B0、B1）作参照，看 agent 系统整体处在什么水平。</p>
+  </div>
+  <div class="sub">
+    <h3>2. agent 只提建议，代码负责执行</h3>
+    <p>agent 不直接改世界。它们的决定交给 CAD（计算机辅助调度系统，用普通 Python 写）检查：同一辆车不能派两次、医院不能超过床位和人手、车出发后医院不能再拒收等等。合法才执行。这样模型出错也不会让模拟变得不真实，所有结果都可以追溯到具体的消息和决定。</p>
+  </div>
+  <div class="sub">
+    <h3>3. 角色之间有真实的目标冲突</h3>
+    <p>协商要有意义，前提是各方的目标不同。我们按现实里的分工设计：调度员希望车快去快回（选最近的医院）；医院协调中心希望病人送到对口专科（比如创伤病人去创伤中心）；医院要给后面可能来的重伤员留床位；总指挥要在多起事故之间分配有限的救护车。</p>
+  </div>
+  <div class="sub">
+    <h3>4. 先做最小可用版本，不花钱</h3>
+    <p>先用免费的开源模型（阿里的千问 qwen2.5）在学校的 GPU 集群上跑通全部流程和实验，代码保持随时可以切换到 OpenAI 的模型。场景先做 3 个（S1、S3、S5），其余功能写进设计文档作为后续阶段。</p>
+  </div>
+  <div class="sub">
+    <h3>5. 每轮实验后看日志找原因</h3>
+    <p>不只看最后的数字。每轮跑完都去读决策日志，找出结果背后的原因，改代码或 prompt，再跑一轮。第 10、11 节记录了这个过程。</p>
+  </div>
+</section>
+
+<!-- 3 -->
+<section id="arch">
+  <h2><span class="no">03</span>系统架构和 agent 分工</h2>
+  <p>下图是完整的工作流程。红色框用较强的模型（14b），绿色框用较小的模型（3b），灰色框是普通代码。实线是每起事故都会走的主流程，虚线只在升级或冲突时出现。</p>
+  <div class="figure-img"><img src="workflow_zh.png" alt="多智能体应急协调工作流程图：接线员、事故评估、调度、医院协调、医院、资源分配 agent 与 CAD 之间的消息流"></div>
+  <div class="agents">
+    <div class="agent"><h3>事故评估 Agent</h3><div class="model f">qwen2.5:3b · 值班主管</div><p>把所有正在处理的事故按紧急程度排序；提前通知医院协调中心可能来多少伤员；现场分诊结果回来后重新评估；伤员多、重伤多时向总指挥升级。</p></div>
+    <div class="agent"><h3>调度 Agent</h3><div class="model f">qwen2.5:3b · 调度员兼转运</div><p>按优先级派救护车和救援小队；伤员装车后提出送哪家医院（以快为先）；回复医院协调的改派。</p></div>
+    <div class="agent"><h3>医院协调 Agent</h3><div class="model s">qwen2.5:14b · 区域医院协调中心</div><p>对每个送院方案做 ACCEPT / REJECT / COUNTER（以对口和床位为先）；把有限的区域后备医生护士分给最需要的医院。</p></div>
+    <div class="agent"><h3>医院 Agent × 3</h3><div class="model f">qwen2.5:3b · 急诊负责护士</div><p>报告本院还能接收多少红、黄、绿伤员，可以留一部分给后来的重伤员；人手不够时申请后备人员；必要时分流（只能在车出发前）。</p></div>
+    <div class="agent"><h3>资源分配 Agent</h3><div class="model s">qwen2.5:14b · 总指挥</div><p>只在冲突时出场：3 轮谈不拢的送院决定、两起事故抢同一辆车、事故升级。可以把空等的救护车调去更紧急的呼救。</p></div>
+    <div class="agent"><h3>接线员、CAD 和现场分诊</h3><div class="model c">Python 代码，不用模型</div><p>接线员生成带误差的结构化接警记录；CAD 是唯一的事实来源，检查并执行动作；现场按 START 规则分诊出每个伤员的真实伤情。</p></div>
+  </div>
+  <p class="note">模型分两档：需要权衡多方利益、决定影响最大的两个角色（医院协调、总指挥）用 14b，调用次数多、任务较简单的角色用 3b。两档都是免费的开源模型。</p>
+</section>
+
+<!-- 4 -->
+<section id="cycle">
+  <h2><span class="no">04</span>一个决策周期和协商流程</h2>
+  <p>模拟以 1 分钟为步长。每一分钟，系统按下面的顺序检查有没有需要决定的事，只有出现新情况时才调用对应的 agent（例如有新来电、有现场分诊结果、有伤员已经装车）。</p>
+  <div class="steps">
+    <div class="step"><div><h3>事故评估</h3><p>有新来电或新的分诊结果时，事故评估 agent 重新给所有事故排序，必要时预先通知医院协调、向总指挥升级。</p></div></div>
+    <div class="step"><div><h3>派车</h3><p>调度 agent 按排序把空闲的救护车和救援小队派出去。两起事故抢同一辆车时标记冲突，交总指挥裁决。</p></div></div>
+    <div class="step"><div><h3>调车（只在 MA 中）</h3><p>紧急事故一辆车都没有、也没有空车时，调度向总指挥请求把别处空等的车调过来。</p></div></div>
+    <div class="step"><div><h3>送院协商</h3><p>伤员装车后：医院 agent 先报告接收上限；调度提出送院方案；医院协调逐个 ACCEPT / REJECT / COUNTER；调度回复改派。最多 3 轮，谈不拢交总指挥裁决。</p></div></div>
+    <div class="step"><div><h3>后备人员分配</h3><p>医院申请后备人员时，医院协调把区域人员池分给最需要的医院，医院可以接受或还价。</p></div></div>
+  </div>
+
+  <div class="sub">
+    <h3>消息格式</h3>
+    <p>agent 之间的每条消息都是结构化的，全部写进事件日志，可视化页面可以逐条回放。下面是一条真实的协商消息（第 3 轮 S1 seed 0）：</p>
+    <pre>{"sim_time": 41, "sender": "HospitalCoordination", "recipient": "Dispatch",
+ "message_type": "ACCEPT", "incident_id": "I03",
+ "proposed_action": "ACCEPT A6 -&gt; H3: The only option with room_ok true is H3, and it has
+                     the best suitability (match_in_window). No need to counter as there are
+                     no better options.",
+ "payload": {"ambulance_id": "A6", "hospital_id": "H3"},
+ "thread_id": "T0008", "round": 1, "reason_code": "OK"}</pre>
+    <div class="table-box">
+      <table>
+        <thead><tr><th>字段</th><th>取值</th></tr></thead>
+        <tbody>
+          <tr><td class="nw">消息类型</td><td>REQUEST、PROPOSE、ACCEPT、REJECT、COUNTER、COMMIT、INFORM</td></tr>
+          <tr><td class="nw">原因代码</td><td>OK、NO_BED、NO_STAFF、CAPABILITY_REQUIRED、CAPABILITY_MISSING、DIVERSION、RESERVE_FOR_CRITICAL、CLOSER_ALTERNATIVE、HIGHER_PRIORITY、UNIT_BUSY、WINDOW_RISK、STAFF_POOL、LOAD_BALANCE、ESCALATION</td></tr>
+          <tr><td class="nw">线程和轮次</td><td>同一个送院决定的所有来回消息共用一个 thread_id，round 记录第几轮</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="sub">
+    <h3>MA 和 MA-NoNeg 到底差在哪</h3>
+    <div class="table-box">
+      <table>
+        <thead><tr><th>环节</th><th>MA（有协商）</th><th>MA-NoNeg（无协商）</th></tr></thead>
+        <tbody>
+          <tr><td>送院方案</td><td>医院协调可以 ACCEPT / REJECT / COUNTER，调度可以接受或反驳，最多 3 轮</td><td>医院协调只能 ACCEPT 或 REJECT，只有 1 轮；被拒的伤员送最近一家能收的医院</td></tr>
+          <tr><td>谈不拢时</td><td>交给总指挥裁决</td><td>没有总指挥</td></tr>
+          <tr><td>调车</td><td>总指挥可以把空等的车调去更紧急的呼救</td><td>不能调车</td></tr>
+          <tr><td>后备人员池</td><td>医院协调分配，医院可以还价</td><td>先到先得</td></tr>
+          <tr><td>其他</td><td colspan="2">完全相同：同样的 agent、模型、prompt、事故实例、规则检查</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- 5 -->
+<section id="env">
+  <h2><span class="no">05</span>模拟环境和合成数据</h2>
+  <div class="sub">
+    <h3>城市和交通</h3>
+    <ul>
+      <li>30 × 30 公里的城市，分成 3 × 3 个区；救护车 60 公里/小时。</li>
+      <li>一条河把创伤中心 H1 隔在东边，只能走一座桥过去，所以去 H1 总是比较远。</li>
+      <li>晚高峰时市中心的行车时间最多乘以 1.5。</li>
+    </ul>
+  </div>
+  <div class="sub">
+    <h3>医院和专科能力</h3>
+    <div class="table-box">
+      <table>
+        <thead><tr><th>医院</th><th class="n">急诊床位</th><th>医生</th><th class="n">护士</th></tr></thead>
+        <tbody>
+          <tr><td>H1 一级创伤中心（河东）</td><td class="n">12</td><td>创伤 2、烧伤 1、急诊 2</td><td class="n">10</td></tr>
+          <tr><td>H2 儿童医院</td><td class="n">8</td><td>儿科 2、急诊 1</td><td class="n">8</td></tr>
+          <tr><td>H3 社区医院（市中心旁）</td><td class="n">12</td><td>急诊 3、心内 1</td><td class="n">8</td></tr>
+        </tbody>
+        <caption>另有区域后备人员池：急诊医生 1 名、护士 4 名，调用后 30 分钟到岗。</caption>
+      </table>
+    </div>
+    <div class="table-box">
+      <table>
+        <thead><tr><th>伤员类别</th><th class="c">H1</th><th class="c">H2</th><th class="c">H3</th></tr></thead>
+        <tbody>
+          <tr><td>成人创伤</td><td class="c">2</td><td class="c">0</td><td class="c">1</td></tr>
+          <tr><td>儿童创伤</td><td class="c">1</td><td class="c">2</td><td class="c">1</td></tr>
+          <tr><td>成人烧伤</td><td class="c">2</td><td class="c">0</td><td class="c">0</td></tr>
+          <tr><td>儿童烧伤</td><td class="c">2</td><td class="c">1</td><td class="c">0</td></tr>
+          <tr><td>卒中（中风）</td><td class="c">2</td><td class="c">0</td><td class="c">1</td></tr>
+          <tr><td>心脏</td><td class="c">1</td><td class="c">0</td><td class="c">2</td></tr>
+          <tr><td>成人内科（如中毒）</td><td class="c">2</td><td class="c">0</td><td class="c">2</td></tr>
+          <tr><td>儿童内科</td><td class="c">1</td><td class="c">2</td><td class="c">1</td></tr>
+        </tbody>
+        <caption>2 = 对口专科，1 = 能收但不对口，0 = 不能收。车祸的重伤员对口的只有远处的 H1，这就是调度（要快）和医院协调（要对口）冲突的来源。</caption>
+      </table>
+    </div>
+  </div>
+  <div class="sub">
+    <h3>伤员、时限和结局</h3>
+    <ul>
+      <li>现场按 START 分诊为红（危重）、黄（紧急）、绿（轻伤）、黑（死亡）。</li>
+      <li>时限：红色伤员 60 分钟内、黄色 240 分钟内送到对口医院才算“及时送达”；绿色送到任何能收的医院就算。</li>
+      <li>黄色伤员在现场等超过 90 分钟会恶化成红色。被困伤员要救援小队先花 10–30 分钟解救才能装车。</li>
+      <li>一辆救护车最多装 2 人（1 个红色占满一辆，最多 3 个轻伤）；现场装车 10 分钟，到院交接 15 分钟。</li>
+      <li>电话里报告的人数有 ±30% 的误差，每个伤员的伤情有 20% 的概率报错一级，到现场后才知道真实情况。</li>
+    </ul>
+  </div>
+  <div class="sub">
+    <h3>三个场景</h3>
+    <div class="table-box">
+      <table>
+        <thead><tr><th>场景</th><th>大事故</th><th>日常呼救</th><th>难点</th></tr></thead>
+        <tbody>
+          <tr><td>S1 高速连环车祸</td><td>晚高峰，8 人受伤（2 红 3 黄 3 绿），2 人被困</td><td>11 起，必含心脏骤停和卒中</td><td>创伤中心远；被困伤员占着车，心脏骤停也在等车</td></tr>
+          <tr><td>S3 宴会食物中毒</td><td>20 人中毒（3 红 7 黄 10 绿）</td><td>12 起，含 2 起胸痛</td><td>伤员多但大多轻；H3 缺 2 名护士，各医院抢后备人员</td></tr>
+          <tr><td>S5 两起同时发生</td><td>S1 的车祸 + S3 的中毒，晚高峰</td><td>10 起，含心脏骤停</td><td>总指挥要在两起大事故之间分配 6 辆救护车</td></tr>
+        </tbody>
+        <caption>每个场景都有 6 辆救护车、3 支救援小队。日常呼救的时间、地点、类型由随机种子生成；同一个 seed 下所有方法面对完全相同的事故。</caption>
+      </table>
+    </div>
+  </div>
+  <div class="sub">
+    <h3>LLM 生成的合成数据</h3>
+    <p>事故的数字（时间、地点、人数、伤情）由代码按固定随机种子生成，保证可复现。接警员写的文字记录由 qwen2.5:3b 按这些数字写成 1–3 句英文，例如 S1 seed 0 的车祸：“Block 15-17, Downtown. Caller reports a multi-vehicle crash on the highway, 9 people involved: 1 seriously hurt, 4 hurt but talking, 4 walking. Some are trapped and need to be cut out.” 注意电话里报的是 9 人、1 个重伤，真实是 8 人、2 个红色，这就是接警误差。代码会检查文字里有没有地址、人数和被困信息，不合格就重写，全部缓存在 <code>data/generated/call_texts/</code>。文字只用于展示，不影响 agent 的决策。</p>
+  </div>
+</section>
+
+<!-- 6 -->
+<section id="model">
+  <h2><span class="no">06</span>模型、SDK 和运行环境</h2>
+  <div class="table-box">
+    <table>
+      <thead><tr><th>组成</th><th>选择</th><th>原因</th></tr></thead>
+      <tbody>
+        <tr><td>agent 框架</td><td>OpenAI Agents SDK 0.24（Python 包 <code>openai-agents</code>）</td><td>作业要求；提供 Agent、Runner、工具调用和结构化输出</td></tr>
+        <tr><td>模型</td><td>阿里通义千问开源模型 qwen2.5:14b（医院协调、总指挥）和 qwen2.5:3b（其余）</td><td>免费、可本地运行；两档大小差别明显，便于把强模型用在关键角色</td></tr>
+        <tr><td>模型服务</td><td>Ollama 0.6.8，提供和 OpenAI 一样的 API 接口</td><td>SDK 代码不用改，只换一个地址就能调用本地模型；不需要 API key，不花钱</td></tr>
+        <tr><td>上下文长度</td><td>8192 tokens（Ollama 默认 4096 会截断我们的输入）</td><td>prompt 加上所有选项后较长，第一次在集群上跑时发现被截断，改为 8192</td></tr>
+        <tr><td>生成参数</td><td>temperature 0；每次 agent 运行最多 4 轮（含工具调用）</td><td>结果尽量确定，便于复现和对比</td></tr>
+        <tr><td>硬件</td><td>Northeastern Explorer 集群 <code>courses-gpu</code> 分区，一块 Tesla V100 32 GB</td><td>两个模型能同时放进显存；12 GB 的 P100 放不下，会反复加载模型</td></tr>
+        <tr><td>运行方式</td><td>Slurm 作业里用 Apptainer 容器启动 Ollama，再跑实验脚本</td><td>计算节点不能上网，模型提前在登录节点下载到 /scratch</td></tr>
+        <tr><td>缓存</td><td>每个模型回答按（模型、prompt、工具、输入）的哈希缓存，约 9500 条，38 MB，已提交到仓库</td><td>重放模式下不用 GPU 也能完全重现结果；已验证重放的事件和原始运行逐条一致</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="sub">
+    <h3>为什么是 Ollama 0.6.8</h3>
+    <p>集群 GPU 节点的 NVIDIA 驱动是 545 版。更新的 Ollama 要求驱动 550 以上，否则会悄悄改用 CPU，一次回答要 5 分钟以上（第一次提交的作业就是这样超时的）。作业脚本现在会在开始时检查 Ollama 是否用上了 GPU，并让每个模型先回答一句话计时，不正常就直接退出。</p>
+  </div>
+  <div class="sub">
+    <h3>切换到 OpenAI 模型</h3>
+    <p>在 <code>configs/models.yaml</code> 里把 <code>backend</code> 从 <code>ollama</code> 改成 <code>openai</code>，设置环境变量 <code>OPENAI_API_KEY</code> 即可，对应关系已经写好：14b 换成 gpt-4.1，3b 换成 gpt-4.1-mini。agent 代码不需要改。</p>
+    <pre># configs/models.yaml
+backend: ollama              # mock | ollama | openai
+cache_mode: record           # live | record | replay
+tiers:
+  strong: {ollama: "qwen2.5:14b", openai: "gpt-4.1"}
+  fast:   {ollama: "qwen2.5:3b",  openai: "gpt-4.1-mini"}
+agents:
+  IncidentAssessment: fast
+  Dispatch: fast
+  HospitalCoordination: strong
+  Hospital: fast
+  ResourceAllocation: strong
+temperature: 0</pre>
+  </div>
+  <div class="sub">
+    <h3>每次运行的模型用量（第 3 轮，平均）</h3>
+    <div class="table-box">
+      <table>
+        <thead><tr><th>方法</th><th class="n">模型调用</th><th class="n">输入 tokens</th><th class="n">输出 tokens</th><th class="n">运行时间</th><th class="n">退回规则</th></tr></thead>
+        <tbody>
+          <tr><td>MA</td><td class="n">187</td><td class="n">144,046</td><td class="n">20,928</td><td class="n">209 秒</td><td class="n">0.4%</td></tr>
+          <tr><td>MA-NoNeg</td><td class="n">158</td><td class="n">120,922</td><td class="n">17,514</td><td class="n">157 秒</td><td class="n">0.6%</td></tr>
+        </tbody>
+        <caption>“退回规则”指模型两次都没给出合法回答、改用规则代码决定的比例。很低，说明结果基本都是 agent 自己的决定。</caption>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- 7 -->
+<section id="prompt">
+  <h2><span class="no">07</span>Prompt 设计</h2>
+  <p>每个 agent 的 prompt 都用同一个结构：<b>角色和目标</b>（现实中对应谁）、<b>优先级</b>（它最在乎什么）、<b>工具</b>（能查什么）、<b>规则</b>（具体怎么决定）、<b>输出</b>（只返回规定格式的 JSON）。优先级故意按角色设得不同，冲突才会出现。输入里已经把需要的数字算好给它（比如每家医院的行车时间和“适合程度”标签），工具只在需要更多细节时用，这样小模型也能稳定工作。</p>
+  <div class="sub">
+    <h3>“适合程度”标签</h3>
+    <p>代码先根据专科能力、床位和时限给每家医院打标签，按距离从近到远列出，agent 在标签的基础上做决定：</p>
+    <div class="table-box">
+      <table>
+        <thead><tr><th>标签</th><th>含义</th></tr></thead>
+        <tbody>
+          <tr><td><code>match_in_window</code> / <code>match</code></td><td>对口专科；有红色伤员时还能在时限内送到</td></tr>
+          <tr><td><code>match_late</code></td><td>对口，但红色伤员会超过时限</td></tr>
+          <tr><td><code>acceptable_not_match</code></td><td>能收，但不对口</td></tr>
+          <tr><td><code>cannot_take</code></td><td>不能收（没有能力或没有床位）</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="sub">
+    <h3>各 agent 的核心规则</h3>
+    <div class="table-box">
+      <table>
+        <thead><tr><th>Agent（prompt 版本）</th><th>优先级</th><th>核心规则</th></tr></thead>
+        <tbody>
+          <tr><td class="nw">事故评估（v2）</td><td>危及生命的事故先得到资源</td><td>排序：E 级代码 → 有红色伤员（越多越前）→ D、C、B、A、Ω；同组内等得久或没车的优先。伤员 ≥ 8 人或红色 ≥ 3 人时升级</td></tr>
+          <tr><td class="nw">调度：派车（v1）</td><td>每起事故尽快有车到</td><td>只用空闲单位；有被困者要派救援小队；红色伤员优先派高级生命支持车；不要把所有车都派到一起大事故而让 E、C 级呼救空等</td></tr>
+          <tr><td class="nw">调度：送院（v3）</td><td>快去快回</td><td>选最近的、能收的医院；例外：红色伤员有时限内对口医院时选最近的那家。回复改派：除非对红色伤员更差，否则接受</td></tr>
+          <tr><td class="nw">医院（v1）</td><td>保护本院急诊</td><td>不能报告超过实际能收的数量；可以给后来的重伤员留床，但如果别家都收不了，不能扣着红色床位；有床没人时申请后备人员</td></tr>
+          <tr><td class="nw">医院协调（v3）</td><td>送到对口且有床的医院，不让某家超负荷</td><td>方案有床且没有更合适的选项就 ACCEPT（同样合适的别家不是改派理由）；否则改派到有床、最合适、最近的一家；都没床就 REJECT</td></tr>
+          <tr><td class="nw">总指挥（v5）</td><td>红色伤员及时送到对口医院 → 紧急事故响应最快 → 资源均衡</td><td>送院裁决：先选最合适的，再选最近的。调车：只调到更紧急的事故；等解救的车只有在下一个人 15 分钟内救不出来时才调走</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <details>
+    <summary>完整 prompt 原文：医院协调 Agent（v3）</summary>
+    <div class="body">
+<pre># Role and goal
+You are the Hospital Coordination Agent (regional hospital coordination center). Dispatch proposes
+where each ambulance load should go; you ACCEPT, REJECT or COUNTER each proposal. You also share the
+limited regional reserve staff pool among hospitals.
+
+# Your priorities
+Every patient should reach a hospital with the right specialty that still has room, and no hospital
+should be overloaded while another has room.
+
+# Tools
+- hospital_board(): latest capacity reports of all hospitals.
+- capability(hospital_id, category): capability level.
+The input already contains, for every option (listed nearest first): ETA, a suitability label and
+`room_ok` (the hospital's own report still has room for this load, counting loads you accepted
+earlier in this list).
+
+# Rules (apply in this order for each proposal)
+1. If the proposed option has room_ok true and no option with room_ok true has a strictly better
+   suitability: ACCEPT it (reason OK). Another hospital with the same suitability is NOT a reason to
+   counter: travel time keeps the ambulance away from the next call.
+2. Otherwise COUNTER with the option that has room_ok true and the best suitability
+   (match_in_window > match > match_late > acceptable_not_match); break ties by shorter ETA.
+   Reason: CAPABILITY_REQUIRED if the proposal was not a specialty match, RESERVE_FOR_CRITICAL or
+   NO_BED if it had no room, LOAD_BALANCE otherwise.
+3. If no option has room_ok true (except cannot_take ones): REJECT with reason NO_BED; the ambulance waits.
+- Never ACCEPT or COUNTER with a cannot_take option.
+- Never COUNTER to an option with the same suitability and a longer ETA.
+- `hospital_id` must be the proposed hospital for ACCEPT, the alternative for COUNTER, and "" for REJECT.
+- Staff pool task: split the available reserve nurses and doctors among requesting hospitals; give
+  staff where it unlocks the most red and yellow admissions (`unlocks`). Never allocate more than
+  the pool has.
+
+# Output
+Return only the JSON object required by the schema.</pre>
+    </div>
+  </details>
+  <details>
+    <summary>完整 prompt 原文：调度 Agent 送院（v3）</summary>
+    <div class="body">
+<pre># Role and goal
+You are the Dispatch Agent acting as transport officer. Each ambulance listed is on scene with its
+patients loaded and needs a destination hospital.
+
+# Your priorities
+Move patients out fast and get the ambulance back into service. You favour the closest hospital that
+can take the load.
+
+# Tools
+- hospital_eta(ambulance_id, hospital_id): travel minutes to a hospital.
+The input lists every hospital option, nearest first, with its ETA and a suitability label from the
+hospital status board:
+- match_in_window / match: the hospital has the right specialty (and, for red patients, arrival is
+  inside the window)
+- match_late: right specialty but a red patient would arrive after the window
+- acceptable_not_match: can treat, but not the right specialty
+- cannot_take: no capability or no capacity right now
+
+# Rules
+- Propose exactly one hospital per ambulance, never a cannot_take option.
+- Speed is your goal: propose the nearest option that is not cannot_take (the first one in the list).
+  Exception: for red patients do not choose acceptable_not_match or match_late if a match_in_window
+  option exists; take the nearest match_in_window one.
+- Replying to Hospital Coordination: ACCEPT a counter-proposal unless its counter_suitability is
+  worse for a red patient than your own (match_in_window beats match_late beats
+  acceptable_not_match); then COUNTER with your own hospital and reason WINDOW_RISK. After a REJECT,
+  COUNTER with the best other option.
+
+# Output
+Return only the JSON object required by the schema.</pre>
+    </div>
+  </details>
+  <details>
+    <summary>完整 prompt 原文：资源分配 Agent / 总指挥（v5）</summary>
+    <div class="body">
+<pre># Role and goal
+You are the Resource Allocation Agent (incident commander). You are called only when the other
+agents cannot agree or when an incident escalates. Your ruling is final (the CAD still checks it).
+
+# Your priorities
+Fixed objective, in order: (1) red patients reach a capability-matched hospital inside their window,
+(2) shortest response time for urgent incidents, (3) balanced use of hospitals and units.
+
+# Rules
+- Fill only the list that matches the conflict type; leave the others empty.
+- unit_assignments: only units listed as candidates, each at most once. A candidate with
+  `reassignable: true` is already assigned elsewhere and carries nobody; `why_free` says why it may
+  be moved:
+  - `surplus_on_scene` / `surplus_en_route`: the incident keeps enough ambulances without it.
+  - `waiting_for_extrication`: it is needed there later, but every patient left there is still
+    trapped (`trapped_left`, of which `red_trapped` are red). `next_freed_in_min` is when the rescue
+    team expects to free the next one; null means no rescue team is working there yet. Another
+    ambulance will be sent back when they are freed.
+  Redirect a candidate only if the starving incident is more urgent than the one it is waiting at.
+  Redirect a `waiting_for_extrication` unit only if `next_freed_in_min` is null or more than 15.
+  Prefer surplus units, then the closest. If no redirect is justified, return an empty list.
+- transport_rulings: one hospital per ambulance listed. Choose the best suitability, then the
+  shortest ETA. Only choose options with max_possible_ok true and never a cannot_take option.
+- pool_allocations: never allocate more staff than the pool has.
+- Give a one-sentence rationale.</pre>
+    </div>
+  </details>
+  <p class="note">其余 prompt（事故评估、派车、医院）在仓库 <code>src/ers/agents/prompts/</code> 里。每个文件第一行记有版本号，每次运行的 <code>manifest.json</code> 都记录用了哪个版本。</p>
+  <div class="sub">
+    <h3>Prompt 是怎么一轮轮改的</h3>
+    <div class="table-box">
+      <table>
+        <thead><tr><th>改动</th><th>原因（来自日志）</th></tr></thead>
+        <tbody>
+          <tr><td>医院协调 v3：同样合适的另一家医院不是改派理由</td><td>第 1 轮里协调员经常在同样合适的医院之间改派（LOAD_BALANCE），46% 的送院决定拖到总指挥</td></tr>
+          <tr><td>调度送院 v3：明确“选列表里第一个能收的”</td><td>让调度坚持“要快”的角色，保留和医院协调的冲突</td></tr>
+          <tr><td>总指挥 v4：送院裁决先看适合程度再看路程</td><td>第 1 轮 97 次裁决里有 31 次没选最合适、最近的医院</td></tr>
+          <tr><td>总指挥 v5：可以调走等解救的车，但要看还要等多久</td><td>第 2 轮一律禁止后，S1 少救了 3 个心脏骤停病人</td></tr>
+          <tr><td>所有选项按距离从近到远排列</td><td>让“最近的”在输入里一眼可见，小模型更不容易选错</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- 8 -->
+<section id="guard">
+  <h2><span class="no">08</span>输出检查和兜底</h2>
+  <p>本地小模型不一定每次都守规矩，所以每个 agent 的回答要过三道检查：</p>
+  <div class="table-box">
+    <table>
+      <thead><tr><th>检查</th><th>查什么</th><th>不通过怎么办</th></tr></thead>
+      <tbody>
+        <tr><td class="nw">格式检查</td><td>是否是合法的 JSON，字段齐全（用 pydantic 结构化输出）；是否漏了某辆车的决定</td><td>告诉模型错在哪，重答 1 次；还不行就退回规则代码，并记录次数</td></tr>
+        <tr><td class="nw">角色规则检查</td><td>回答合法，但违反了它自己 prompt 里的规则（例如 ACCEPT 却填了另一家医院、同样合适时改派到更远的）</td><td>告诉它违反了哪条，重答 1 次；第二次的回答无论如何都采用，决定权仍在 agent，只记录违规次数</td></tr>
+        <tr><td class="nw">CAD 规则检查</td><td>动作在现实中是否可行：不重复派车、不超床位和人手、出发后不能拒收</td><td>动作不执行，记为“被拦截的动作”</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="table-box">
+    <table>
+      <thead><tr><th>第 3 轮角色规则检查</th><th class="n">MA 违规次数</th><th class="n">重答后改对</th><th class="n">MA-NoNeg 违规次数</th><th class="n">重答后改对</th></tr></thead>
+      <tbody>
+        <tr><td>医院协调（14b）</td><td class="n">236</td><td class="n">77%</td><td class="n">202</td><td class="n">70%</td></tr>
+        <tr><td>总指挥（14b）</td><td class="n">14</td><td class="n">36%</td><td class="n">—</td><td class="n">—</td></tr>
+        <tr><td>调度（3b）</td><td class="n">316</td><td class="n">26%</td><td class="n">227</td><td class="n">1%</td></tr>
+      </tbody>
+      <caption>15 次运行的合计。14b 被提醒后大多能改对，3b 大多照原样再答一次。</caption>
+    </table>
+  </div>
+</section>
+
+<!-- 9 -->
+<section id="eval">
+  <h2><span class="no">09</span>对比方法和评价指标</h2>
+  <div class="table-box">
+    <table>
+      <thead><tr><th>方法</th><th>谁做决定</th><th>协商</th></tr></thead>
+      <tbody>
+        <tr><td>B0 最近医院</td><td>代码：先来先服务，派最近的车，送最近能收的医院</td><td>无</td></tr>
+        <tr><td>B1 规则</td><td>代码：按院前分诊指南（按调度代码和红色人数排优先级，送时限内最近的对口医院）</td><td>无</td></tr>
+        <tr><td>MA-NoNeg</td><td>5 类 agent</td><td>只有 1 轮接受或拒绝，没有总指挥</td></tr>
+        <tr><td>MA</td><td>5 类 agent</td><td>最多 3 轮改派、总指挥裁决、调车、后备人员协商</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="table-box">
+    <table>
+      <thead><tr><th>指标</th><th>定义</th></tr></thead>
+      <tbody>
+        <tr><td class="nw">及时送达率</td><td>在时限内（红 60 分钟、黄 240 分钟）送到对口医院的伤员比例；绿色送到能收的医院即可</td></tr>
+        <tr><td class="nw">红色伤员及时送达率</td><td>同上，只算红色伤员（包括在现场恶化成红色的）</td></tr>
+        <tr><td class="nw">对口医院比例</td><td>送到医院的伤员中，去了专科对口医院（能力 = 2）的比例</td></tr>
+        <tr><td class="nw">响应时间</td><td>从来电到第一个单位到达现场的分钟数；另单独统计心脏骤停和中风</td></tr>
+        <tr><td class="nw">未及时处理的危急事故</td><td>有红色伤员没被及时送达的事故数</td></tr>
+        <tr><td class="nw">救护车使用率、协商轮数、升级次数、退回规则比例</td><td>用来解释结果和检查 agent 行为</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p><b>统计方法：</b>每个（场景, seed）组合上，所有方法面对完全相同的事故，所以可以配对比较。我们对配对差值做 bootstrap 求 95% 置信区间，并用 Wilcoxon 符号秩检验算 p 值。置信区间不包含 0、p &lt; 0.05 才算显著。</p>
+</section>
+
+<!-- 10 -->
+<section id="rounds">
+  <h2><span class="no">10</span>三轮实验过程</h2>
   <div class="rounds">
     <div class="round">
-      <div class="tag">第 1 轮 · exp_mvp · seed 0–2</div>
+      <div class="tag">第 1 轮 · exp_mvp · seed 0–2 · 36 次运行</div>
       <h3>看起来协商有效，原因却是 bug</h3>
       <ul>
         <li>MA 比 MA-NoNeg 及时送达率高 0.080（不显著），对口医院比例高 0.180（p = 0.035）。</li>
-        <li>翻日志发现：ACCEPT 会悄悄换医院；绿色伤员被标成要去远处的创伤中心；协调员在同样合适的医院之间反复改派；46% 的送院决定拖到总指挥裁决。</li>
+        <li>翻日志发现：ACCEPT 会悄悄换医院；绿色伤员被标成要去远处的创伤中心；协调员在同样合适的医院之间反复改派；46% 的送院决定拖到总指挥。</li>
       </ul>
     </div>
     <div class="round">
-      <div class="tag">第 2 轮 · exp_mvp_v2 · seed 0–4</div>
+      <div class="tag">第 2 轮 · exp_mvp_v2 · seed 0–4 · 60 次运行</div>
       <h3>修好 bug 后，差距消失</h3>
       <ul>
         <li>修复对 MA 和 MA-NoNeg 同时生效。MA-NoNeg 提升明显（seed 0–2 上 0.626 → 0.721），MA 没有提升（0.706 → 0.699）。</li>
@@ -123,7 +629,7 @@ code { font-family: var(--mono); font-size: .88em; }
       </ul>
     </div>
     <div class="round final">
-      <div class="tag">第 3 轮 · exp_mvp_v3 · seed 0–4</div>
+      <div class="tag">第 3 轮 · exp_mvp_v3 · seed 0–4 · 60 次运行</div>
       <h3>协商作用在真正的瓶颈上</h3>
       <ul>
         <li>车在现场等、剩下的伤员全都被困时，总指挥可以把车调走。它能看到还有几人被困，以及多少分钟后救出下一个人。</li>
@@ -133,9 +639,13 @@ code { font-family: var(--mono); font-size: .88em; }
   </div>
 </section>
 
-<section>
-  <h2>同一批事故上的三轮结果</h2>
-  <p class="muted">只取 seed 0–2，三轮都跑过这三个 seed，比较的是完全相同的事故实例。规则方法 B0、B1 的代码没变，三轮数字完全一样，说明实例确实相同。</p>
+<!-- 11 -->
+<section id="results">
+  <h2><span class="no">11</span>三轮结果对比</h2>
+  <div class="sub">
+    <h3>同一批事故上的三轮结果</h3>
+    <p class="muted">只取 seed 0–2，三轮都跑过这三个 seed，比较的是完全相同的事故实例。规则方法 B0、B1 的代码没变，三轮数字完全一样，说明实例确实相同。</p>
+  </div>
   <div class="legend"><span><i style="background:var(--ma)"></i>MA（有协商）</span><span><i style="background:var(--noneg)"></i>MA-NoNeg（无协商）</span></div>
   <div class="charts">
     <figure><figcaption>及时送达率</figcaption><svg id="c1" viewBox="0 0 340 200" role="img" aria-label="及时送达率三轮变化"></svg><div class="tip" hidden></div></figure>
@@ -152,72 +662,81 @@ code { font-family: var(--mono); font-size: .88em; }
       </tbody>
     </table>
   </div>
-</section>
 
-<section>
-  <h2>协商的作用：MA − MA-NoNeg</h2>
-  <div class="table-box">
-    <table>
-      <thead><tr><th>指标</th><th class="n">第 1 轮（9 对）</th><th class="n">第 2 轮（15 对）</th><th class="n">第 3 轮（15 对）</th></tr></thead>
-      <tbody>
-        <tr><td>及时送达率</td><td class="n">+0.080 <span class="muted ci">[−0.020, +0.189]</span></td><td class="n">−0.012 <span class="muted ci">[−0.039, +0.016]</span></td><td class="n hl">+0.042 <span class="muted ci">[+0.007, +0.075]</span></td></tr>
-        <tr><td>红色伤员及时送达率</td><td class="n">0.000 <span class="muted ci">[−0.105, +0.106]</span></td><td class="n">−0.029 <span class="muted ci">[−0.110, +0.051]</span></td><td class="n hl">+0.098 <span class="muted ci">[+0.044, +0.149]</span></td></tr>
-        <tr><td>对口医院比例</td><td class="n">+0.180 <span class="muted ci">[+0.061, +0.299]</span></td><td class="n">−0.020 <span class="muted ci">[−0.039, −0.001]</span></td><td class="n hl">+0.052 <span class="muted ci">[+0.020, +0.086]</span></td></tr>
-        <tr><td>心脏骤停、中风响应（分钟）</td><td class="n muted">—</td><td class="n">−5.1 <span class="muted ci">[−10.9, −0.2]</span></td><td class="n">−7.9 <span class="muted ci">[−15.7, +0.1]</span></td></tr>
-        <tr><td>Wilcoxon p（及时 / 红色 / 对口）</td><td class="n">0.31 / 0.95 / 0.035</td><td class="n">0.51 / 0.31 / 0.11</td><td class="n hl">0.041 / 0.006 / 0.012</td></tr>
-      </tbody>
-      <caption>方括号是 95% bootstrap 置信区间，按（场景, seed）配对计算。区间不含 0 才算显著。第 1 轮只有 seed 0–2。</caption>
-    </table>
+  <div class="sub">
+    <h3>协商的作用：MA − MA-NoNeg</h3>
+    <div class="table-box">
+      <table>
+        <thead><tr><th>指标</th><th class="n">第 1 轮（9 对）</th><th class="n">第 2 轮（15 对）</th><th class="n">第 3 轮（15 对）</th></tr></thead>
+        <tbody>
+          <tr><td>及时送达率</td><td class="n">+0.080 <span class="muted ci">[−0.020, +0.189]</span></td><td class="n">−0.012 <span class="muted ci">[−0.039, +0.016]</span></td><td class="n hl">+0.042 <span class="muted ci">[+0.007, +0.075]</span></td></tr>
+          <tr><td>红色伤员及时送达率</td><td class="n">0.000 <span class="muted ci">[−0.105, +0.106]</span></td><td class="n">−0.029 <span class="muted ci">[−0.110, +0.051]</span></td><td class="n hl">+0.098 <span class="muted ci">[+0.044, +0.149]</span></td></tr>
+          <tr><td>对口医院比例</td><td class="n">+0.180 <span class="muted ci">[+0.061, +0.299]</span></td><td class="n">−0.020 <span class="muted ci">[−0.039, −0.001]</span></td><td class="n hl">+0.052 <span class="muted ci">[+0.020, +0.086]</span></td></tr>
+          <tr><td>心脏骤停、中风响应（分钟）</td><td class="n muted">—</td><td class="n">−5.1 <span class="muted ci">[−10.9, −0.2]</span></td><td class="n">−7.9 <span class="muted ci">[−15.7, +0.1]</span></td></tr>
+          <tr><td>所有呼救平均响应（分钟）</td><td class="n muted">—</td><td class="n">−0.9 <span class="muted ci">[−4.5, +3.0]</span></td><td class="n">+3.4 <span class="muted ci">[−1.1, +8.6]</span></td></tr>
+          <tr><td>Wilcoxon p（及时 / 红色 / 对口）</td><td class="n">0.31 / 0.95 / 0.035</td><td class="n">0.51 / 0.31 / 0.11</td><td class="n hl">0.041 / 0.006 / 0.012</td></tr>
+        </tbody>
+        <caption>方括号是 95% bootstrap 置信区间，按（场景, seed）配对计算。第 1 轮只有 seed 0–2。</caption>
+      </table>
+    </div>
+  </div>
+
+  <div class="sub">
+    <h3>第 3 轮各场景结果</h3>
+    <div class="table-box">
+      <table>
+        <thead><tr><th>及时送达率（5 个 seed 平均）</th><th class="n">B0 最近医院</th><th class="n">B1 规则</th><th class="n">MA-NoNeg</th><th class="n">MA</th></tr></thead>
+        <tbody>
+          <tr><td>S1 高速连环车祸</td><td class="n">0.463</td><td class="n">0.768</td><td class="n">0.726</td><td class="n hl">0.821</td></tr>
+          <tr><td>S3 宴会食物中毒</td><td class="n">0.838</td><td class="n hl">0.906</td><td class="n">0.875</td><td class="n">0.881</td></tr>
+          <tr><td>S5 两起同时发生</td><td class="n">0.505</td><td class="n hl">0.621</td><td class="n">0.584</td><td class="n">0.611</td></tr>
+        </tbody>
+        <caption>和规则方法 B1 比：MA 的及时送达率持平（0.771 对 0.765），对口医院比例高 0.127（p = 0.003）。</caption>
+      </table>
+    </div>
+  </div>
+
+  <div class="sub">
+    <h3>agent 的行为变化（MA，每次运行平均）</h3>
+    <div class="table-box">
+      <table>
+        <thead><tr><th>行为</th><th class="n">第 1 轮</th><th class="n">第 2 轮</th><th class="n">第 3 轮</th></tr></thead>
+        <tbody>
+          <tr><td>平均协商轮数</td><td class="n">2.14</td><td class="n">1.12</td><td class="n">1.08</td></tr>
+          <tr><td>交给总指挥裁决</td><td class="n">15.0</td><td class="n">4.3</td><td class="n">5.5</td></tr>
+          <tr><td>总指挥调车</td><td class="n">0.9</td><td class="n">0</td><td class="n">0.6</td></tr>
+          <tr><td>退回规则兜底的比例</td><td class="n">0.1%</td><td class="n">0.6%</td><td class="n">0.4%</td></tr>
+        </tbody>
+      </table>
+    </div>
   </div>
 </section>
 
-<section>
-  <h2>第 3 轮各场景结果</h2>
-  <div class="table-box">
-    <table>
-      <thead><tr><th>及时送达率（5 个 seed 平均）</th><th class="n">B0 最近医院</th><th class="n">B1 规则</th><th class="n">MA-NoNeg</th><th class="n">MA</th></tr></thead>
-      <tbody>
-        <tr><td>S1 高速连环车祸</td><td class="n">0.463</td><td class="n">0.768</td><td class="n">0.726</td><td class="n hl">0.821</td></tr>
-        <tr><td>S3 宴会食物中毒</td><td class="n">0.838</td><td class="n hl">0.906</td><td class="n">0.875</td><td class="n">0.881</td></tr>
-        <tr><td>S5 两起同时发生</td><td class="n">0.505</td><td class="n hl">0.621</td><td class="n">0.584</td><td class="n">0.611</td></tr>
-      </tbody>
-      <caption>和规则方法 B1 比：MA 的及时送达率持平（0.771 对 0.765），对口医院比例高 0.127（p = 0.003）。</caption>
-    </table>
-  </div>
-</section>
-
-<section>
-  <h2>agent 的行为变化（MA，每次运行平均）</h2>
-  <div class="table-box">
-    <table>
-      <thead><tr><th>行为</th><th class="n">第 1 轮</th><th class="n">第 2 轮</th><th class="n">第 3 轮</th></tr></thead>
-      <tbody>
-        <tr><td>平均协商轮数</td><td class="n">2.14</td><td class="n">1.12</td><td class="n">1.08</td></tr>
-        <tr><td>交给总指挥裁决</td><td class="n">15.0</td><td class="n">4.3</td><td class="n">5.5</td></tr>
-        <tr><td>总指挥调车</td><td class="n">0.9</td><td class="n">0</td><td class="n">0.6</td></tr>
-        <tr><td>退回规则兜底的比例</td><td class="n">0.1%</td><td class="n">0.6%</td><td class="n">0.4%</td></tr>
-      </tbody>
-    </table>
-  </div>
-</section>
-
-<section>
-  <h2>主要发现</h2>
+<!-- 12 -->
+<section id="lessons">
+  <h2><span class="no">12</span>主要发现和局限</h2>
   <div class="findings">
-    <div class="finding"><div><h3>先看结果，再信结论</h3><p>第 1 轮的提升来自 bug，这些 bug 对只协商一轮的 MA-NoNeg 伤害更大。修复对两种方法同时生效后，差距就没了。</p></div></div>
+    <div class="finding"><div><h3>先看原因，再信结论</h3><p>第 1 轮的提升来自 bug，这些 bug 对只协商一轮的 MA-NoNeg 伤害更大。修复对两种方法同时生效后，差距就没了。</p></div></div>
     <div class="finding"><div><h3>用结果指标判断，而不是过程指标</h3><p>第 1 轮我们按“红色伤员多快离开车祸现场”判断调车是坏事，就禁止了调车。按“最后救没救到人”看，调车其实是对的：被困伤员本来就赶不上创伤中心的时限，调走的车却救到了心脏骤停病人。</p></div></div>
     <div class="finding"><div><h3>协商要作用在真正的瓶颈上</h3><p>只协商送哪家医院，改进空间很小：多数红色伤员到装车时已经没有来得及的对口医院。真正的瓶颈是救护车不够。第 3 轮总指挥调了 9 次车，被调去的呼救里 9 个红色伤员有 7 个及时送到，车祸现场救到的人数没有减少。</p></div></div>
-    <div class="finding"><div><h3>小模型限制了冲突的出现</h3><p>3b 调度常常不按“速度优先”的角色提方案，被提醒后也大多不改（只改对 26%）。14b 的医院协调和总指挥被提醒后能改对 75% 左右。</p></div></div>
+    <div class="finding"><div><h3>小模型限制了冲突的出现</h3><p>3b 调度常常不按“速度优先”的角色提方案，被提醒后也大多不改（只改对 26%）。14b 的医院协调和总指挥被提醒后能改对 75% 左右。换更强的模型（例如 GPT）时，冲突会更真实，协商的作用可能更明显。</p></div></div>
+  </div>
+  <div class="sub">
+    <h3>局限</h3>
+    <ul>
+      <li>三轮都用同样的 seed 0–4，第 2、3 轮的改动是看了这些结果才做的，所以第 3 轮的提升可能有一部分只是适合这几个 seed。我们正在 seed 5–9 上用第 3 轮的设置重跑，这几个 seed 调试时从未用过。结果出来后会补进这份报告，提升不成立也会照实写。</li>
+      <li>每个场景 5 个 seed，样本不大，p 值只作参考。</li>
+      <li>总指挥看到的“多少分钟后救出下一个人”是模拟器里的真实值，现实中只是救援队的估计。</li>
+      <li>城市、医院和伤员都是合成的，参数参考了公开资料，但没有用真实数据校准。</li>
+    </ul>
+  </div>
+  <div class="sub">
+    <h3>可复现</h3>
+    <p>所有模型回答都有缓存。已经验证过：不用 GPU、只靠缓存重放，第 3 轮运行的每一条事件都和集群上的原始结果完全一致。命令：<code>uv run python -m ers.eval.run_experiments --config configs/exp_mvp_v3.yaml</code>（<code>configs/models.yaml</code> 里设 <code>cache_mode: replay</code>）。</p>
   </div>
 </section>
 
-<section>
-  <h2>局限</h2>
-  <p>三轮都用同样的 seed 0–4，第 2、3 轮的改动是看了这些结果才做的，所以第 3 轮的提升可能有一部分只是适合这几个 seed。我们正在 seed 5–9 上用第 3 轮的设置重跑，这几个 seed 调试时从未用过。结果出来后会补进这份报告，提升不成立也会照实写。</p>
-  <p>所有模型回答都有缓存。已经验证过：不用 GPU、只靠缓存重放，第 3 轮运行的每一条事件都和集群上的原始结果完全一致。</p>
-</section>
-
-<footer>模型：qwen2.5:14b（医院协调、总指挥）和 qwen2.5:3b（其余 agent），通过 Ollama 0.6.8 在 Northeastern Explorer 集群的一块 Tesla V100 上运行，temperature 0。完整表格见仓库 <code>docs/results.md</code>，分析过程见 <code>docs/experiment_log.md</code>。</footer>
+<footer>仓库：设计文档 <code>docs/emergency_response_plan_v2.md</code>，假设 <code>docs/assumptions.md</code>，完整结果表格 <code>docs/results.md</code>，分析过程 <code>docs/experiment_log.md</code>，集群运行说明 <code>hpc/README.md</code>。</footer>
 </div>
 
 <script>
