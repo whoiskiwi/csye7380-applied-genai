@@ -2,9 +2,10 @@
 
 What each experiment run showed, what we found in the logs, and what we changed. Every number below
 comes from the run's own files (`summary.csv`, `events.jsonl`, `decisions.jsonl`, `snapshots.jsonl`);
-full tables: round 1 in [`results_round1.md`](results_round1.md), round 2 in [`results.md`](results.md).
+full tables: round 1 in [`results_round1.md`](results_round1.md), round 2 in
+[`results_round2.md`](results_round2.md), round 3 in [`results.md`](results.md).
 
-Setup common to both rounds: 3 scenarios (S1 freeway pile-up, S3 banquet food poisoning, S5 both
+Setup common to all rounds: 3 scenarios (S1 freeway pile-up, S3 banquet food poisoning, S5 both
 at once), 4 methods (B0, B1, MA-NoNeg, MA) on the same generated instances, 6 ambulances, 3 rescue
 teams, 3 hospitals. Models: qwen2.5:14b for Hospital Coordination and the commander, qwen2.5:3b for
 the other agents, served by Ollama 0.6.8 on one Tesla V100 32 GB (Northeastern Explorer cluster),
@@ -97,7 +98,7 @@ agents is measured in round 2.
 ## Round 2 (`configs/exp_mvp_v2.yaml`, seeds 0–4)
 
 Cluster job 11435525, 60 runs, about 2 hours of model time on one V100 (some answers were reused from
-the cache of an earlier, cancelled attempt). Full tables in [`results.md`](results.md).
+the cache of an earlier, cancelled attempt). Full tables in [`results_round2.md`](results_round2.md).
 
 ### Results
 
@@ -209,4 +210,61 @@ Applied to MA and MA-NoNeg alike where both have the step (redirects exist only 
 
 ## Round 3 (`configs/exp_mvp_v3.yaml`, seeds 0–4)
 
-Not run yet.
+Cluster job 11446214, 60 runs, about 1.5 hours of model time on one V100. Full tables in [`results.md`](results.md).
+
+### Results
+
+Share of patients served in their window (mean of 5 seeds):
+
+| Scenario | B0 | B1 | MA-NoNeg | MA |
+|---|---|---|---|---|
+| S1 freeway pile-up | 0.463 | 0.768 | 0.726 | **0.821** |
+| S3 banquet food poisoning | 0.838 | **0.906** | 0.875 | 0.881 |
+| S5 both at once | 0.505 | **0.621** | 0.584 | 0.611 |
+
+MA − MA-NoNeg over the 15 (scenario, seed) pairs, 95 % bootstrap CI, Wilcoxon p:
+
+| Metric | Difference | 95 % CI | p |
+|---|---|---|---|
+| Served in window | **+0.042** | [+0.007, +0.075] | 0.041 |
+| Red patients in window | **+0.098** | [+0.044, +0.149] | 0.006 |
+| Capability match | **+0.052** | [+0.020, +0.086] | 0.012 |
+| Cardiac arrest / stroke response time (min) | −7.9 | [−15.7, +0.1] | 0.074 |
+| Unserved critical incidents | −0.6 | [−1.1, 0.0] | 0.081 |
+| Mean response time, all calls (min) | +3.4 | [−1.1, +8.6] | 0.39 |
+
+MA against the rule reference B1: capability match +0.127 [+0.074, +0.182] (p = 0.003); served in
+window +0.006 [−0.023, +0.034] and red patients in window +0.024 [−0.044, +0.089], i.e. now level
+with B1 instead of below it.
+
+The same three rounds on seeds 0–2 (the only seeds round 1 had):
+
+| | Round 1 | Round 2 | Round 3 |
+|---|---|---|---|
+| MA-NoNeg served in window | 0.626 | 0.721 | 0.712 |
+| MA served in window | 0.706 | 0.699 | 0.740 |
+| MA-NoNeg red in window | 0.297 | 0.322 | 0.327 |
+| MA red in window | 0.297 | 0.271 | 0.389 |
+
+### What the round-3 results say
+
+1. **Negotiation and arbitration now give a significant gain.** MA serves more patients and more red
+   patients in their window than the same agents without negotiation, and sends more patients to a
+   specialty-matched hospital. MA-NoNeg is unchanged from round 2 (red patients served in window,
+   summed over all runs: 46 in round 2, 45 in round 3), so the gain is in MA.
+2. **Where the gain comes from.** Red patients served in window, summed over 5 seeds, MA vs
+   MA-NoNeg: S1 18 vs 12, S3 26 vs 21, S5 17 vs 12. The commander redirected 4 ambulances in S1 and 5
+   in S5 (none in S3), always an empty ambulance at the freeway pile-up sent to a more urgent call; 7 of
+   the 9 red patients at the calls it sent them to were served in window. The trapped patients did not
+   lose out: red patients served at the major incidents were 1 vs 1 (S1) and 8 vs 7 (S5). The rest of
+   the gain (S3, and part of S1 and S5) comes from calls without a redirect, through the transport
+   negotiation and the different order in which units became free; we cannot separate those two.
+3. **The cost.** Mean response time over all calls is 3.4 min longer in MA (not significant; S5
+   +9.9 min): when an ambulance leaves a scene with trapped patients, another one has to come back
+   later. Time-critical calls (cardiac arrest, stroke) are reached about 8 min sooner.
+4. **The Dispatch role-rule check did little.** Dispatch (qwen2.5:3b) broke its proposal rule 316
+   times in MA and 227 in MA-NoNeg; the retry fixed 26 % and 1 %. The 3b model mostly repeats its
+   answer, so the speed-versus-specialty conflict is still weaker than designed (round-2 item 8).
+5. **Caveat: the same seeds were used to find and fix problems.** All three rounds ran on seeds 0–4,
+   and rounds 2 and 3 were changed after looking at those runs. The round-3 gain should be confirmed
+   on seeds that were never looked at before it is reported as a general result.

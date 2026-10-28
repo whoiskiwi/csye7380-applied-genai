@@ -9,7 +9,7 @@ turned off** (an ablation: same models, same prompts, only the negotiation steps
 
 - Design (Chinese): [`docs/emergency_response_plan_v2.md`](docs/emergency_response_plan_v2.md)
 - Assumptions and calibration: [`docs/assumptions.md`](docs/assumptions.md)
-- Results (round 2, 3 scenarios × 5 seeds): [`docs/results.md`](docs/results.md)
+- Results (final run, 3 scenarios × 5 seeds): [`docs/results.md`](docs/results.md); earlier rounds in `docs/results_round1.md`, `docs/results_round2.md`
 - Experiment log (what each run showed, what we changed, why negotiation adds little here): [`docs/experiment_log.md`](docs/experiment_log.md)
 - Workflow figure: [`docs/assets/workflow.png`](docs/assets/workflow.png) (Chinese: `workflow_zh.png`)
 - Running on the Explorer GPU cluster (Chinese): [`hpc/README.md`](hpc/README.md)
@@ -68,13 +68,13 @@ uv run --no-sync python -m ers.data.generate --all --seeds 0-4                  
 uv run --no-sync python -m ers.data.call_text --all --seeds 0-2                  # call-taker notes written by the LLM (cached)
 uv run --no-sync python -m ers.eval.run_experiments --config configs/exp_baselines.yaml   # B0, B1 (seconds)
 uv run --no-sync python -m ers.eval.run_experiments --config configs/exp_smoke.yaml       # full pipeline, mock model (seconds)
-uv run --no-sync python -m ers.eval.run_experiments --config configs/exp_mvp_v2.yaml      # main experiment, needs a GPU
-uv run --no-sync python -m ers.eval.report runs/mvp_v2 --out docs/results.md             # tables + paired statistics
+uv run --no-sync python -m ers.eval.run_experiments --config configs/exp_mvp_v3.yaml      # main experiment, needs a GPU
+uv run --no-sync python -m ers.eval.report runs/mvp_v3 --out docs/results.md             # tables + paired statistics
 uv run --no-sync streamlit run app/streamlit_app.py                              # interactive replay
 ```
 
-The main experiment ran on the Northeastern Explorer cluster (one Tesla V100 32 GB; about 2 hours
-for 3 scenarios × 5 seeds × 4 methods): `sbatch hpc/run_mvp.sbatch configs/exp_mvp_v2.yaml`.
+The main experiment ran on the Northeastern Explorer cluster (one Tesla V100 32 GB; about 1.5–2 hours
+for 3 scenarios × 5 seeds × 4 methods): `sbatch hpc/run_mvp.sbatch configs/exp_mvp_v3.yaml`.
 The mock backend is a deterministic rule brain behind the SDK's `Model` interface; it checks the
 pipeline and is **not** an LLM result.
 

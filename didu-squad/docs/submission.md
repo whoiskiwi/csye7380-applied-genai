@@ -34,26 +34,31 @@ counter-proposals before the commander rules.
 **Does negotiation help?** We compare four methods on identical generated instances
 (3 scenarios × 5 seeds): B0 nearest hospital, B1 field-triage rules, MA-NoNeg (the same agents,
 models and prompts with negotiation removed) and MA (full negotiation). MA vs MA-NoNeg isolates the
-value of negotiation. Over 15 paired instances, both agent methods beat the rule
-reference B1 on specialty match (+0.09 to +0.11, 95 % CI above zero, p = 0.005) and, when two major
-incidents happen at once, reach calls about an hour faster and leave two fewer critical incidents
-unserved; they trail B1 slightly on patients served in window (MA 0.731, MA-NoNeg 0.743, B1 0.765).
-MA vs MA-NoNeg is within noise on served in window (−0.012, CI [−0.039, +0.016]); the only
-indicative gain is a 5-minute faster response to cardiac arrest and stroke calls (CI [−10.9, −0.2],
-p = 0.059). The logs show why multi-round negotiation adds little here: it only chooses the hospital,
-and for most red patients no specialty hospital is reachable inside their window by the time an
-ambulance has loaded them, while when one is, both variants already choose it (45/48 and 46/46).
-The bottleneck is ambulances, not hospital choice.
+value of negotiation. Final run (round 3, 15 paired instances): MA serves more patients in their
+window than MA-NoNeg (+0.042, 95 % CI [+0.007, +0.075], p = 0.041), more red patients in their
+window (+0.098, [+0.044, +0.149], p = 0.006) and sends more patients to a specialty-matched hospital
+(+0.052, [+0.020, +0.086], p = 0.012); time-critical calls are reached about 8 minutes sooner
+(p = 0.074). Part of the red-patient gain comes from the commander's arbitration between incidents:
+it moved 9 ambulances that were waiting at the pile-up to more urgent calls (7 of the 9 red patients
+there were then served in window), without costing
+the trapped patients anything (they could not reach a trauma center in time either way). The price
+is a 3-minute longer mean response over all calls (not significant). Against the rule reference
+B1, MA is level on patients served in window (0.771 vs 0.765) and better on specialty match
+(+0.127, p = 0.003). These seeds were also used to find and fix problems between rounds, so
+`docs/experiment_log.md` reports the iteration in full.
 
-**Iteration.** A first run showed negotiation clearly helping in the freeway pile-up (served 0.737 vs
-0.456) but not in the food-poisoning scenario. Reading the decision logs showed why: an unchecked model output let an
+**Iteration.** We ran three rounds. A first run showed negotiation clearly helping in the freeway pile-up
+(served 0.737 vs 0.456) but not in the food-poisoning scenario. Reading the decision logs showed why: an unchecked model output let an
 "accept" silently change the hospital, green patients were labelled as needing the distant trauma
 center, prompts let the coordinator counter between equally good hospitals, and the commander could
 redirect ambulances that were waiting for trapped (most injured) patients. We fixed these for both
 MA and MA-NoNeg and re-ran with more seeds. On the same seeds the fixes lifted MA-NoNeg (S1 0.456 → 0.719)
 but not MA (0.737 → 0.684), so most of the round-1 gap had come from the bugs rather than from
-negotiation;
-`docs/experiment_log.md` gives the evidence and the changes.
+negotiation. The second run also showed that one of our fixes (never move an ambulance away from
+trapped patients) removed a useful commander decision, and that the 3b Dispatch model often skips
+the speed-first role that creates the conflict. Round 3 lets the commander weigh the expected
+extrication time against the other call; `docs/experiment_log.md` gives the evidence for each
+change.
 
 **Visualization.** `streamlit run app/streamlit_app.py` replays any run minute by minute: incident
 map with severity and assigned units, resource dashboard (ambulances, rescue teams, beds, doctors,

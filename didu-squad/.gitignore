@@ -16,3 +16,6 @@ runs/mvp/*
 runs/mvp_v2/*
 !runs/mvp_v2/summary.csv
 !runs/*_results.md
+!runs/mvp_v3/
+runs/mvp_v3/*
+!runs/mvp_v3/summary.csv
