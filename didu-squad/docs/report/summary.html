@@ -1,0 +1,352 @@
+<title>协商实验简报</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@600;700&family=Noto+Sans+SC:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column (dispatch-log feel) with a contents strip; project design first, then the three rounds. */
+:root {
+  --bg: #f7f8f7;
+  --surface: #ffffff;
+  --sunk: #eef1f0;
+  --ink: #1d2328;
+  --ink-2: #4a545c;
+  --ink-3: #6f7a82;
+  --rule: #dfe3e2;
+  --accent: #b5481a;
+  --ma: #c2571a;
+  --noneg: #2f6db3;
+  --strong: #a8263a;
+  --fast: #2f7a64;
+  --good: #2e7d4f;
+  --warn: #9a6a00;
+  --good-bg: #e6f2ea;
+  --warn-bg: #f7efd9;
+  --display: "Noto Serif SC", "Songti SC", serif;
+  --body: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #16191d; --surface: #1e2227; --sunk: #191c20; --ink: #e8ebed; --ink-2: #b6bec4; --ink-3: #8e98a0; --rule: #333a41;
+  --accent: #e0814b; --ma: #cf6f37; --noneg: #5592d6; --strong: #e06a7c; --fast: #5fb89c; --good: #6cc08f; --warn: #d9a93a;
+  --good-bg: #1d3227; --warn-bg: #3a3120; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #16191d; --surface: #1e2227; --sunk: #191c20; --ink: #e8ebed; --ink-2: #b6bec4; --ink-3: #8e98a0; --rule: #333a41;
+  --accent: #e0814b; --ma: #cf6f37; --noneg: #5592d6; --strong: #e06a7c; --fast: #5fb89c; --good: #6cc08f; --warn: #d9a93a;
+  --good-bg: #1d3227; --warn-bg: #3a3120; color-scheme: dark; }
+
+body { background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 15.5px; line-height: 1.75; }
+.wrap { max-width: 880px; margin: 0 auto; padding-inline: 20px; padding-block: 40px 72px; display: grid; gap: 52px; }
+h1, h2 { font-family: var(--display); text-wrap: balance; line-height: 1.3; margin: 0; }
+h1 { font-size: clamp(1.8rem, 4.5vw, 2.5rem); }
+h2 { font-size: 1.4rem; display: flex; gap: 12px; align-items: baseline; }
+h2 .no { font-family: var(--mono); font-size: .85rem; color: var(--accent); font-weight: 500; }
+h3 { font-size: 1.02rem; margin: 0; }
+p { margin: 0; max-width: 68ch; }
+ul, ol { margin: 0; padding-left: 1.3em; display: grid; gap: 4px; max-width: 68ch; }
+section { display: grid; gap: 16px; min-width: 0; scroll-margin-top: 16px; }
+.sub { display: grid; gap: 10px; min-width: 0; }
+.eyebrow { font-family: var(--mono); font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
+.lede { font-size: 1.08rem; color: var(--ink-2); }
+.muted { color: var(--ink-3); }
+.note { color: var(--ink-2); font-size: .93rem; }
+code { font-family: var(--mono); font-size: .86em; background: var(--sunk); padding: 1px 5px; border-radius: 3px; }
+a { color: var(--accent); }
+
+.toc { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 2px 24px; padding: 16px 18px; background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; }
+.toc a { color: var(--ink-2); text-decoration: none; font-size: .93rem; display: flex; gap: 10px; padding: 3px 0; }
+.toc a:hover, .toc a:focus-visible { color: var(--accent); }
+.toc span { font-family: var(--mono); color: var(--accent); font-size: .82rem; min-width: 1.6em; padding-top: 2px; }
+
+.status { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.chip { border-radius: 8px; padding: 14px 16px; display: grid; gap: 4px; }
+.chip.good { background: var(--good-bg); }
+.chip.warn { background: var(--warn-bg); }
+.chip b { font-size: .95rem; }
+.chip.good b { color: var(--good); }
+.chip.warn b { color: var(--warn); }
+.chip span { color: var(--ink-2); font-size: .92rem; }
+
+.figure-img { background: #fff; border: 1px solid var(--rule); border-radius: 8px; padding: 10px; }
+.figure-img img { display: block; width: 100%; height: auto; }
+
+.agents { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; }
+.agent { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 14px 16px; display: grid; gap: 6px; align-content: start; min-width: 0; }
+.agent .model { font-family: var(--mono); font-size: .8rem; }
+.agent .model.s { color: var(--strong); }
+.agent .model.f { color: var(--fast); }
+.agent .model.c { color: var(--ink-3); }
+.agent p { font-size: .92rem; color: var(--ink-2); }
+
+.steps { display: grid; gap: 10px; counter-reset: s; }
+.step { display: grid; grid-template-columns: 30px 1fr; gap: 10px; }
+.step::before { counter-increment: s; content: counter(s); font-family: var(--mono); color: var(--accent); font-weight: 500; }
+.step div { display: grid; gap: 2px; min-width: 0; }
+.step p { color: var(--ink-2); font-size: .94rem; }
+
+.rounds { display: grid; border-left: 2px solid var(--rule); margin-left: 8px; }
+.round { position: relative; padding: 0 0 22px 22px; display: grid; gap: 6px; }
+.round::before { content: ""; position: absolute; left: -7px; top: 6px; width: 12px; height: 12px; border-radius: 50%; background: var(--surface); border: 2px solid var(--ink-3); }
+.round.final::before { border-color: var(--accent); background: var(--accent); }
+.round .tag { font-family: var(--mono); font-size: .8rem; color: var(--ink-3); }
+.round ul { color: var(--ink-2); }
+
+.table-box { overflow-x: auto; border: 1px solid var(--rule); border-radius: 8px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: .91rem; }
+th, td { padding: 9px 12px; text-align: left; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font-weight: 500; color: var(--ink-3); font-size: .82rem; white-space: nowrap; }
+tr:last-child td { border-bottom: none; }
+td.n, th.n { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.c, th.c { text-align: center; font-family: var(--mono); }
+td.hl { color: var(--accent); font-weight: 600; }
+td.nw { white-space: nowrap; }
+td.n .ci { display: block; font-size: .8rem; }
+caption { caption-side: bottom; text-align: left; padding: 10px 12px; color: var(--ink-3); font-size: .82rem; }
+
+details { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; }
+summary { cursor: pointer; padding: 10px 14px; font-weight: 500; font-size: .93rem; }
+summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+details[open] summary { border-bottom: 1px solid var(--rule); }
+details .body { padding: 12px 14px; display: grid; gap: 10px; }
+pre { margin: 0; overflow-x: auto; background: var(--sunk); border-radius: 6px; padding: 12px 14px; font-family: var(--mono); font-size: .8rem; line-height: 1.6; white-space: pre; }
+
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+figure { margin: 0; background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 14px 14px 8px; min-width: 0; position: relative; }
+figcaption { font-weight: 500; font-size: .92rem; }
+.legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: .85rem; color: var(--ink-2); }
+.legend i { display: inline-block; width: 18px; height: 2px; vertical-align: middle; margin-right: 6px; }
+svg { width: 100%; height: auto; display: block; overflow: visible; }
+.tip { position: absolute; pointer-events: none; background: var(--ink); color: var(--bg); font-size: .8rem; padding: 4px 8px; border-radius: 4px; white-space: nowrap; }
+
+.findings { display: grid; gap: 14px; counter-reset: f; }
+.finding { display: grid; grid-template-columns: 28px 1fr; gap: 10px; }
+.finding::before { counter-increment: f; content: counter(f); font-family: var(--mono); color: var(--accent); font-weight: 500; }
+.finding div { display: grid; gap: 4px; min-width: 0; }
+.finding p { color: var(--ink-2); }
+footer { color: var(--ink-3); font-size: .85rem; border-top: 1px solid var(--rule); padding-top: 16px; }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+.bridge { border-left: 2px solid var(--accent); padding: 2px 0 2px 12px; color: var(--ink-2); font-weight: 500; }
+.round p.note { max-width: 66ch; }
+</style>
+<div class="wrap">
+
+<header style="display:grid;gap:12px">
+  <div class="eyebrow">CSYE7380 期中项目 · 多智能体应急协调 · 简版报告</div>
+  <h1>协商实验简报</h1>
+  <p class="lede">我们用 OpenAI Agents SDK 搭了 7 个分工不同的 agent，在模拟城市里调度救护车、分配医院，并测量 agent 之间的<b>协商</b>能不能让急救更好。</p>
+</header>
+
+<section aria-label="结论">
+  <div class="status">
+    <div class="chip good"><b>站得住：危急呼救更快有车到</b><span>心脏骤停、中风平均早 10.6 分钟（30 对，p = 0.0008），新数据上同样成立</span></div>
+    <div class="chip warn"><b>站不住：送达率的提升</b><span>调试数据上显著（+0.042），新数据上消失（−0.005），不作为结论</span></div>
+  </div>
+</section>
+
+<section>
+  <h2><span class="no">01</span>流程</h2>
+  <p>接线员记录来电 → 事故评估 agent 排优先级 → 调度 agent 派车 → 伤员装车后，调度提议送哪家医院，医院协调 agent 接受、拒绝或改派（最多 3 轮）→ 谈不拢或两起事故抢车时，总指挥 agent 裁决。所有决定都由 CAD 代码检查后才执行。</p>
+  <div class="figure-img"><img src="workflow_zh.png" alt="工作流程图：接线员、事故评估、调度、医院协调、医院、资源分配 agent 与 CAD 之间的消息流"></div>
+  <p class="note">红色框用 14b 模型，绿色框用 3b 模型，灰色框是代码。实线是每起事故都走的主流程，虚线只在冲突或升级时出现。</p>
+</section>
+
+<section>
+  <h2><span class="no">02</span>模型和运行环境</h2>
+  <div class="table-box">
+    <table>
+      <tbody>
+        <tr><td class="nw">agent 框架</td><td>OpenAI Agents SDK 0.24：Agent、Runner、结构化输出、工具调用</td></tr>
+        <tr><td class="nw">模型</td><td>阿里千问开源模型：<b>qwen2.5:14b</b>（医院协调、总指挥），<b>qwen2.5:3b</b>（事故评估、调度、3 个医院）</td></tr>
+        <tr><td class="nw">模型服务</td><td>Ollama 0.6.8，提供和 OpenAI 相同的 API 接口，SDK 代码不用改，不需要 API key、不花钱</td></tr>
+        <tr><td class="nw">硬件</td><td>Northeastern Explorer 集群，一块 Tesla V100 32 GB</td></tr>
+        <tr><td class="nw">参数</td><td>temperature 0，上下文 8192 tokens；每次运行约 190 次模型调用</td></tr>
+        <tr><td class="nw">复现</td><td>所有模型回答都有缓存（约 1.4 万条），不用 GPU 也能逐条重现结果</td></tr>
+        <tr><td class="nw">换成 OpenAI</td><td>改一行配置 <code>backend: openai</code>：14b → gpt-4.1，3b → gpt-4.1-mini</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section>
+  <h2><span class="no">03</span>怎么证明协商有用</h2>
+  <p>同样的 agent、模型、prompt 和事故，只改一件事：允许协商（<b>MA</b>）或不允许（<b>MA-NoNeg</b>）。两者的差别只能来自协商。另加两个不用模型的规则方法作参照。</p>
+  <div class="table-box">
+    <table>
+      <thead><tr><th>方法</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td class="nw">B0</td><td>代码：先来先服务，送最近能收的医院</td></tr>
+        <tr><td class="nw">B1</td><td>代码：按分诊指南排优先级，送时限内最近的对口医院</td></tr>
+        <tr><td class="nw">MA-NoNeg</td><td>agent，但医院协调只能接受或拒绝 1 次，没有总指挥、不能调车</td></tr>
+        <tr><td class="nw">MA</td><td>agent，最多 3 轮改派，总指挥裁决和调车</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="note">3 个场景：S1 高速连环车祸、S3 宴会食物中毒、S5 两起同时发生。每个（场景, seed）上所有方法面对完全相同的事故，配对比较，用 bootstrap 95% 置信区间和 Wilcoxon 检验。</p>
+</section>
+
+<section>
+  <h2><span class="no">04</span>四次实验</h2>
+  <div class="rounds">
+    <div class="round">
+      <div class="tag">第 1 轮 · seed 0–2</div>
+      <h3>看似有效，其实是 bug</h3>
+      <p class="note">“接受”会悄悄换医院、轻伤员被送去远处的创伤中心等 bug，对 MA-NoNeg 伤害更大，让 MA 显得更好。修复 bug，改 prompt。</p>
+    </div>
+    <div class="round">
+      <div class="tag">第 2 轮 · seed 0–4</div>
+      <h3>差距消失，找到瓶颈</h3>
+      <p class="note">只协商送哪家医院几乎没有改进空间；真正的瓶颈是救护车不够。第 1 轮禁止调车也是错的。放开调车：总指挥可以把空等被困者的车调去更紧急的呼救。</p>
+    </div>
+    <div class="round">
+      <div class="tag">第 3 轮 · seed 0–4</div>
+      <h3>送达率显著提升</h3>
+      <p class="note">MA 比 MA-NoNeg 及时送达率 +0.042，红色伤员 +0.098。但这批 seed 也是调试用的，需要用新数据验证。</p>
+    </div>
+    <div class="round final">
+      <div class="tag">新 seed 验证 · seed 5–9（从未见过）</div>
+      <h3>一个结论成立，一个不成立</h3>
+      <p class="note">送达率的提升消失了；危急呼救更快有车到这一点仍然成立，而且更明显。</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2><span class="no">05</span>四次对比：协商的作用（MA − MA-NoNeg）</h2>
+  <p class="muted">点是平均差值，横线是 95% 置信区间。横线不碰到 0 的竖线，才算显著（橙色）。</p>
+  <div class="charts">
+    <figure><figcaption>及时送达率之差（越往右越好）</figcaption><svg id="f1" viewBox="0 0 360 230" role="img" aria-label="各轮 MA 减 MA-NoNeg 的及时送达率之差及置信区间"></svg><div class="tip" hidden></div></figure>
+    <figure><figcaption>心脏骤停、中风响应时间之差，分钟（越往左越好）</figcaption><svg id="f2" viewBox="0 0 360 230" role="img" aria-label="各轮 MA 减 MA-NoNeg 的危急呼救响应时间之差及置信区间"></svg><div class="tip" hidden></div></figure>
+  </div>
+  <div class="table-box">
+    <table>
+      <thead><tr><th>MA − MA-NoNeg</th><th class="n">第 1 轮</th><th class="n">第 2 轮</th><th class="n">第 3 轮</th><th class="n">新 seed</th><th class="n">合并 30 对</th></tr></thead>
+      <tbody>
+        <tr><td>及时送达率</td><td class="n">+0.080</td><td class="n">−0.012</td><td class="n hl">+0.042</td><td class="n">−0.005</td><td class="n">+0.019</td></tr>
+        <tr><td>红色伤员及时送达率</td><td class="n">0.000</td><td class="n">−0.029</td><td class="n hl">+0.098</td><td class="n">−0.033</td><td class="n">+0.033</td></tr>
+        <tr><td>危急呼救响应（分钟）</td><td class="n">+4.2</td><td class="n hl">−5.1</td><td class="n">−7.9</td><td class="n hl">−13.5</td><td class="n hl">−10.6</td></tr>
+      </tbody>
+      <caption>橙色 = 95% 置信区间不包含 0。“合并 30 对”= 第 3 轮的 seed 0–4 加新 seed 5–9，代码完全相同。</caption>
+    </table>
+  </div>
+</section>
+
+<section>
+  <h2><span class="no">06</span>同一批事故上的变化</h2>
+  <p class="muted">只取三轮都跑过的 seed 0–2，事故完全相同。规则方法三轮的数字完全一样，证明是同一批事故。</p>
+  <div class="legend"><span><i style="background:var(--ma)"></i>MA（有协商）</span><span><i style="background:var(--noneg)"></i>MA-NoNeg（无协商）</span></div>
+  <div class="charts">
+    <figure><figcaption>及时送达率</figcaption><svg id="c1" viewBox="0 0 340 200" role="img" aria-label="及时送达率三轮变化"></svg><div class="tip" hidden></div></figure>
+    <figure><figcaption>红色重伤员及时送达率</figcaption><svg id="c2" viewBox="0 0 340 200" role="img" aria-label="红色重伤员及时送达率三轮变化"></svg><div class="tip" hidden></div></figure>
+  </div>
+</section>
+
+<section>
+  <h2><span class="no">07</span>agent 和规则方法比</h2>
+  <div class="table-box">
+    <table>
+      <thead><tr><th>MA − B1（合并 30 对）</th><th class="n">差值</th><th class="n">95% 区间</th><th class="n">p</th></tr></thead>
+      <tbody>
+        <tr><td>对口医院比例</td><td class="n hl">+0.115</td><td class="n">[+0.081, +0.151]</td><td class="n">&lt; 0.001</td></tr>
+        <tr><td>及时送达率</td><td class="n">−0.017</td><td class="n">[−0.038, +0.005]</td><td class="n">0.17</td></tr>
+        <tr><td>危急呼救响应（分钟）</td><td class="n">−10.8</td><td class="n">[−26.6, +2.6]</td><td class="n">0.48</td></tr>
+      </tbody>
+      <caption>agent 系统送到对口专科医院的伤员明显更多，及时送达率和规则方法基本持平。</caption>
+    </table>
+  </div>
+</section>
+
+<section>
+  <h2><span class="no">08</span>结论</h2>
+  <ul>
+    <li><b>协商有可衡量的改进，但集中在“救护车先给最危急的呼救”：</b>心脏骤停、中风平均早 10.6 分钟有车到，在没见过的数据上也成立。</li>
+    <li><b>“选对医院”这件事协商帮助不大：</b>多数红色伤员装车时已经没有来得及的对口医院，瓶颈是救护车。</li>
+    <li><b>agent 系统整体比规则方法更会选对口医院</b>（+0.115）。</li>
+    <li><b>方法上的收获：</b>先找原因再信结论；用“救没救到人”判断，而不是过程指标；调试用过的数据不能直接用来下结论。</li>
+  </ul>
+  <p class="note">完整的设计、prompt 原文、每轮的分析过程见详细报告：<a href="https://claude.ai/artifact/UG1z6nfa8wnVQi612XxxEE">三轮协商实验对比</a>。</p>
+</section>
+
+<footer>仓库：<code>docs/report/three_rounds.html</code>（详细报告）、<code>docs/experiment_log.md</code>（分析过程）、<code>docs/results.md</code> 和 <code>docs/results_new_seeds.md</code>（完整结果表）。</footer>
+</div>
+
+<script>
+(function () {
+  const rounds = ["第 1 轮", "第 2 轮", "第 3 轮"];
+  const charts = {
+    c1: { lo: 0.60, hi: 0.76, step: 0.04, ma: [0.706, 0.699, 0.740], nn: [0.626, 0.721, 0.712] },
+    c2: { lo: 0.24, hi: 0.40, step: 0.04, ma: [0.297, 0.271, 0.389], nn: [0.297, 0.322, 0.327] }
+  };
+  const W = 340, H = 200, L = 44, R = 64, T = 12, B = 30;
+  const ns = "http://www.w3.org/2000/svg";
+  const el = (n, a) => { const e = document.createElementNS(ns, n); for (const k in a) e.setAttribute(k, a[k]); return e; };
+  for (const id in charts) {
+    const c = charts[id], svg = document.getElementById(id), tip = svg.parentNode.querySelector(".tip");
+    const x = i => L + i * (W - L - R) / 2;
+    const y = v => T + (c.hi - v) / (c.hi - c.lo) * (H - T - B);
+    for (let v = c.lo; v <= c.hi + 1e-9; v += c.step) {
+      svg.append(el("line", { x1: L, x2: W - R + 8, y1: y(v), y2: y(v), stroke: "var(--rule)", "stroke-width": 1 }));
+      const t = el("text", { x: L - 8, y: y(v) + 4, "text-anchor": "end", "font-size": 11, fill: "var(--ink-3)", "font-family": "var(--mono)" });
+      t.textContent = v.toFixed(2); svg.append(t);
+    }
+    rounds.forEach((r, i) => {
+      const t = el("text", { x: x(i), y: H - 8, "text-anchor": "middle", "font-size": 11.5, fill: "var(--ink-2)" });
+      t.textContent = r; svg.append(t);
+    });
+    const series = [["ma", "var(--ma)", "MA"], ["nn", "var(--noneg)", "MA-NoNeg"]];
+    for (const [k, col, name] of series) {
+      svg.append(el("polyline", { points: c[k].map((v, i) => x(i) + "," + y(v)).join(" "), fill: "none", stroke: col, "stroke-width": 2, "stroke-linejoin": "round" }));
+      c[k].forEach((v, i) => {
+        svg.append(el("circle", { cx: x(i), cy: y(v), r: 4.5, fill: col, stroke: "var(--surface)", "stroke-width": 2 }));
+        const hit = el("circle", { cx: x(i), cy: y(v), r: 12, fill: "transparent", tabindex: 0 });
+        const show = () => { tip.textContent = name + " · " + rounds[i] + "：" + v.toFixed(3); tip.hidden = false;
+          const b = svg.getBoundingClientRect(), s = b.width / W; tip.style.left = (14 + x(i) * s - 40) + "px"; tip.style.top = (34 + y(v) * s - 30) + "px"; };
+        hit.addEventListener("mouseenter", show); hit.addEventListener("focus", show);
+        hit.addEventListener("mouseleave", () => tip.hidden = true); hit.addEventListener("blur", () => tip.hidden = true);
+        svg.append(hit);
+      });
+      const last = c[k][2], other = c[k === "ma" ? "nn" : "ma"][2];
+      const dy = Math.abs(y(last) - y(other)) < 14 ? (last > other ? -6 : 6) : 0;
+      const lab = el("text", { x: x(2) + 10, y: y(last) + 4 + dy, "font-size": 11.5, fill: "var(--ink-2)", "font-family": "var(--mono)" });
+      lab.textContent = last.toFixed(3); svg.append(lab);
+    }
+  }
+})();
+</script>
+
+<script>
+(function () {
+  const rows = ["第 1 轮", "第 2 轮", "第 3 轮", "新 seed", "合并 30 对"];
+  const data = {
+    f1: { lo: -0.06, hi: 0.20, ticks: [-0.05, 0, 0.05, 0.10, 0.15, 0.20], fmt: v => (v > 0 ? "+" : "") + v.toFixed(3),
+          v: [[0.080, -0.020, 0.189], [-0.012, -0.039, 0.016], [0.042, 0.007, 0.075], [-0.005, -0.025, 0.014], [0.019, -0.002, 0.040]] },
+    f2: { lo: -25, hi: 20, ticks: [-20, -10, 0, 10, 20], fmt: v => (v > 0 ? "+" : "") + v.toFixed(1) + " 分钟",
+          v: [[4.2, -10.2, 18.2], [-5.1, -10.9, -0.2], [-7.9, -15.7, 0.1], [-13.5, -21.3, -7.1], [-10.6, -16.4, -5.3]] }
+  };
+  const W = 360, H = 230, L = 74, R = 14, T = 10, B = 28;
+  const ns = "http://www.w3.org/2000/svg";
+  const el = (n, a) => { const e = document.createElementNS(ns, n); for (const k in a) e.setAttribute(k, a[k]); return e; };
+  for (const id in data) {
+    const d = data[id], svg = document.getElementById(id), tip = svg.parentNode.querySelector(".tip");
+    const x = v => L + (v - d.lo) / (d.hi - d.lo) * (W - L - R);
+    const rowH = (H - T - B) / rows.length, y = i => T + rowH * (i + 0.5);
+    d.ticks.forEach(t => {
+      svg.append(el("line", { x1: x(t), x2: x(t), y1: T, y2: H - B, stroke: t === 0 ? "var(--ink-3)" : "var(--rule)", "stroke-width": t === 0 ? 1.5 : 1 }));
+      const tx = el("text", { x: x(t), y: H - 10, "text-anchor": "middle", "font-size": 10.5, fill: "var(--ink-3)", "font-family": "var(--mono)" });
+      tx.textContent = (t > 0 ? "+" : "") + t; svg.append(tx);
+    });
+    d.v.forEach(([m, lo, hi], i) => {
+      const sig = lo > 0 || hi < 0, col = sig ? "var(--ma)" : "var(--ink-3)";
+      if (i === rows.length - 1) svg.append(el("line", { x1: 0, x2: W - R, y1: y(i) - rowH / 2, y2: y(i) - rowH / 2, stroke: "var(--rule)", "stroke-dasharray": "3 3" }));
+      const lab = el("text", { x: 0, y: y(i) + 4, "font-size": 11.5, fill: "var(--ink-2)", "font-weight": i === rows.length - 1 ? 600 : 400 });
+      lab.textContent = rows[i]; svg.append(lab);
+      svg.append(el("line", { x1: x(lo), x2: x(hi), y1: y(i), y2: y(i), stroke: col, "stroke-width": 2, "stroke-linecap": "round" }));
+      svg.append(el("circle", { cx: x(m), cy: y(i), r: 5, fill: col, stroke: "var(--surface)", "stroke-width": 2 }));
+      const hit = el("rect", { x: 0, y: y(i) - rowH / 2, width: W, height: rowH, fill: "transparent", tabindex: 0 });
+      const show = () => { tip.textContent = rows[i] + "：" + d.fmt(m) + "，区间 [" + d.fmt(lo) + ", " + d.fmt(hi) + "]" + (sig ? "，显著" : "，不显著"); tip.hidden = false;
+        const s = svg.getBoundingClientRect().width / W; tip.style.left = (14 + L * s) + "px"; tip.style.top = (34 + (y(i) - 26) * s) + "px"; };
+      hit.addEventListener("mouseenter", show); hit.addEventListener("focus", show);
+      hit.addEventListener("mouseleave", () => tip.hidden = true); hit.addEventListener("blur", () => tip.hidden = true);
+      svg.append(hit);
+    });
+  }
+})();
+</script>
