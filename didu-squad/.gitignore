@@ -19,3 +19,6 @@ runs/mvp_v2/*
 !runs/mvp_v3/
 runs/mvp_v3/*
 !runs/mvp_v3/summary.csv
+!runs/mvp_v3_new_seeds/
+runs/mvp_v3_new_seeds/*
+!runs/mvp_v3_new_seeds/summary.csv
