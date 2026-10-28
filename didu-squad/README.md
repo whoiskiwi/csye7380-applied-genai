@@ -9,7 +9,8 @@ turned off** (an ablation: same models, same prompts, only the negotiation steps
 
 - Design (Chinese): [`docs/emergency_response_plan_v2.md`](docs/emergency_response_plan_v2.md)
 - Assumptions and calibration: [`docs/assumptions.md`](docs/assumptions.md)
-- Results (final run, 3 scenarios × 5 seeds): [`docs/results.md`](docs/results.md); earlier rounds in `docs/results_round1.md`, `docs/results_round2.md`
+- Results (final run, 3 scenarios × 5 seeds): [`docs/results.md`](docs/results.md); check on unseen seeds 5–9: [`docs/results_new_seeds.md`](docs/results_new_seeds.md); earlier rounds in `docs/results_round1.md`, `docs/results_round2.md`
+- Report (Chinese, the whole story from problem to results): [`docs/report/three_rounds.html`](docs/report/three_rounds.html)
 - Experiment log (what each run showed, what we changed, why negotiation adds little here): [`docs/experiment_log.md`](docs/experiment_log.md)
 - Workflow figure: [`docs/assets/workflow.png`](docs/assets/workflow.png) (Chinese: `workflow_zh.png`)
 - Running on the Explorer GPU cluster (Chinese): [`hpc/README.md`](hpc/README.md)

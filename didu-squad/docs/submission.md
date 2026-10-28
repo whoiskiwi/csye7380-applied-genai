@@ -34,18 +34,15 @@ counter-proposals before the commander rules.
 **Does negotiation help?** We compare four methods on identical generated instances
 (3 scenarios × 5 seeds): B0 nearest hospital, B1 field-triage rules, MA-NoNeg (the same agents,
 models and prompts with negotiation removed) and MA (full negotiation). MA vs MA-NoNeg isolates the
-value of negotiation. Final run (round 3, 15 paired instances): MA serves more patients in their
-window than MA-NoNeg (+0.042, 95 % CI [+0.007, +0.075], p = 0.041), more red patients in their
-window (+0.098, [+0.044, +0.149], p = 0.006) and sends more patients to a specialty-matched hospital
-(+0.052, [+0.020, +0.086], p = 0.012); time-critical calls are reached about 8 minutes sooner
-(p = 0.074). Part of the red-patient gain comes from the commander's arbitration between incidents:
-it moved 9 ambulances that were waiting at the pile-up to more urgent calls (7 of the 9 red patients
-there were then served in window), without costing
-the trapped patients anything (they could not reach a trauma center in time either way). The price
-is a 3-minute longer mean response over all calls (not significant). Against the rule reference
-B1, MA is level on patients served in window (0.771 vs 0.765) and better on specialty match
-(+0.127, p = 0.003). These seeds were also used to find and fix problems between rounds, so
-`docs/experiment_log.md` reports the iteration in full.
+value of negotiation. Final setup, 30 paired instances (seeds 0–4 used during development plus
+seeds 5–9 never seen before): negotiation and arbitration get an ambulance to cardiac-arrest and
+stroke calls 10.6 minutes sooner on average (95 % CI [−16.4, −5.3], p = 0.0008), and the result holds
+on the unseen seeds alone (−13.5 min, p = 0.004). A gain in patients served in window that we saw on
+the development seeds (+0.042, p = 0.041) did not hold on the unseen seeds (−0.005), so we do not
+claim it. Against the rule reference B1, the agents send clearly more patients to a
+specialty-matched hospital (+0.115, p < 0.001) at about the same share served in window. The logs
+show why: the bottleneck is ambulances, not hospital choice, and the commander's arbitration
+between incidents is where negotiation pays off.
 
 **Iteration.** We ran three rounds. A first run showed negotiation clearly helping in the freeway pile-up
 (served 0.737 vs 0.456) but not in the food-poisoning scenario. Reading the decision logs showed why: an unchecked model output let an

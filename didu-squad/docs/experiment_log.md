@@ -268,3 +268,33 @@ The same three rounds on seeds 0–2 (the only seeds round 1 had):
 5. **Caveat: the same seeds were used to find and fix problems.** All three rounds ran on seeds 0–4,
    and rounds 2 and 3 were changed after looking at those runs. The round-3 gain should be confirmed
    on seeds that were never looked at before it is reported as a general result.
+
+## Check on unseen seeds (`configs/exp_mvp_v3_new_seeds.yaml`, seeds 5–9)
+
+Same code, prompts and models as round 3, on seeds that were never run or looked at while the
+system was being changed. Cluster job 11449188. Full tables in
+[`results_new_seeds.md`](results_new_seeds.md).
+
+| MA − MA-NoNeg | Round 3 (seeds 0–4) | New seeds (5–9) | Pooled (30 pairs) |
+|---|---|---|---|
+| Served in window | +0.042 [+0.007, +0.075], p = 0.041 | −0.005 [−0.025, +0.014], p = 0.58 | +0.019 [−0.002, +0.040], p = 0.15 |
+| Red patients in window | +0.098 [+0.044, +0.149], p = 0.006 | −0.033 [−0.099, +0.035], p = 0.35 | +0.033 [−0.017, +0.079], p = 0.20 |
+| Capability match | +0.052 [+0.020, +0.086], p = 0.012 | −0.008 [−0.052, +0.034], p = 0.83 | +0.022 [−0.008, +0.051], p = 0.14 |
+| Cardiac arrest / stroke response (min) | −7.9 [−15.7, +0.1], p = 0.074 | **−13.5 [−21.3, −7.1], p = 0.004** | **−10.6 [−16.4, −5.3], p = 0.0008** |
+| Mean response, all calls (min) | +3.4 [−1.1, +8.6] | −4.6 [−8.8, −0.2], p = 0.053 | −0.6 [−4.0, +3.3] |
+
+1. **The served-in-window gain of round 3 does not hold on new seeds.** The commander redirected
+   5 ambulances on seeds 5–9 (9 on seeds 0–4); 3 of the 4 red patients at the calls it sent them to
+   were served in window, but that is too few to move the totals. The round-3 gain was at least
+   partly specific to the seeds we tuned on.
+2. **Faster response to time-critical calls holds.** MA reached cardiac-arrest and stroke calls
+   sooner than MA-NoNeg in round 2, round 3 and on the new seeds (11 of 14 new pairs, one tie);
+   pooled over 30 pairs the difference is 10.6 min, p = 0.0008. We have not traced each case to its
+   cause; the commander giving scarce ambulances to the most urgent call is the likely mechanism.
+3. **Against B1 (pooled):** capability match +0.115 [+0.081, +0.151], p < 0.001; served in window
+   −0.017 [−0.038, +0.005], not significant.
+
+Final conclusion: the agents send clearly more patients to a specialty-matched hospital than the
+rule baseline. Negotiation and arbitration between agents measurably shorten the response to the
+most urgent calls; we could not show a reliable gain in patients served in window. The bottleneck
+in these scenarios is ambulances, not hospital choice.

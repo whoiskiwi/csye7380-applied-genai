@@ -149,7 +149,8 @@ ol { list-style: decimal; }
   <a href="#r1"><span>10</span>第 1 轮：看似有效</a>
   <a href="#r2"><span>11</span>第 2 轮：差距消失</a>
   <a href="#r3"><span>12</span>第 3 轮：找到瓶颈</a>
-  <a href="#end"><span>13</span>结论、局限和下一步</a>
+  <a href="#holdout"><span>13</span>新 seed 验证</a>
+  <a href="#end"><span>14</span>结论、局限和下一步</a>
   <a href="#req"><span>附</span>对照作业要求</a>
 </nav>
 
@@ -768,35 +769,70 @@ temperature: 0</pre>
     <h3>和规则方法比</h3>
     <p>第 3 轮的 MA 和规则方法 B1 相比：及时送达率持平（0.771 对 0.765），对口医院比例高 0.127（p = 0.003）。两起大事故同时发生时（S5），两种 agent 方法的平均响应时间比 B1 快 33–43 分钟（B1 165 分钟，MA 132，MA-NoNeg 122），没被及时处理的危急事故少约 2 起（B1 9.0，MA 6.8，MA-NoNeg 7.2），因为事故评估 agent 会把所有呼救放在一起排序，而不是先来先服务。</p>
   </div>
-  <p class="bridge">最后总结这三轮学到的东西，以及结论还有哪些不确定的地方。</p>
+  <p class="bridge">但 seed 0–4 也是我们用来找问题、改代码的那批事故。改动可能只是碰巧适合它们。要确认结论，必须在从没看过的事故上再测一次。</p>
 </section>
 
 <!-- 13 -->
+<section id="holdout">
+  <h2><span class="no">13</span>新 seed 验证：哪些结论站得住</h2>
+  <p class="muted">配置 <code>exp_mvp_v3_new_seeds</code> · 和第 3 轮完全相同的代码、prompt 和模型 · 3 个场景 × 5 个新 seed（5–9）× 4 种方法 = 60 次运行</p>
+  <p>seed 5–9 在前三轮里从没跑过，也没看过。如果第 3 轮的提升是真的，在这里应该也能看到。</p>
+  <div class="table-box">
+    <table>
+      <thead><tr><th>MA − MA-NoNeg</th><th class="n">第 3 轮（seed 0–4）</th><th class="n">新 seed（5–9）</th><th class="n">合并（30 对）</th></tr></thead>
+      <tbody>
+        <tr><td>及时送达率</td><td class="n">+0.042 <span class="muted ci">[+0.007, +0.075]</span><span class="muted ci">p = 0.041</span></td><td class="n">−0.005 <span class="muted ci">[−0.025, +0.014]</span><span class="muted ci">p = 0.58</span></td><td class="n">+0.019 <span class="muted ci">[−0.002, +0.040]</span><span class="muted ci">p = 0.15</span></td></tr>
+        <tr><td>红色伤员及时送达率</td><td class="n">+0.098 <span class="muted ci">[+0.044, +0.149]</span><span class="muted ci">p = 0.006</span></td><td class="n">−0.033 <span class="muted ci">[−0.099, +0.035]</span><span class="muted ci">p = 0.35</span></td><td class="n">+0.033 <span class="muted ci">[−0.017, +0.079]</span><span class="muted ci">p = 0.20</span></td></tr>
+        <tr><td>对口医院比例</td><td class="n">+0.052 <span class="muted ci">[+0.020, +0.086]</span><span class="muted ci">p = 0.012</span></td><td class="n">−0.008 <span class="muted ci">[−0.052, +0.034]</span><span class="muted ci">p = 0.83</span></td><td class="n">+0.022 <span class="muted ci">[−0.008, +0.051]</span><span class="muted ci">p = 0.14</span></td></tr>
+        <tr><td>心脏骤停、中风响应（分钟）</td><td class="n">−7.9 <span class="muted ci">[−15.7, +0.1]</span><span class="muted ci">p = 0.074</span></td><td class="n hl">−13.5 <span class="muted ci">[−21.3, −7.1]</span><span class="muted ci">p = 0.004</span></td><td class="n hl">−10.6 <span class="muted ci">[−16.4, −5.3]</span><span class="muted ci">p = 0.0008</span></td></tr>
+        <tr><td>所有呼救平均响应（分钟）</td><td class="n">+3.4 <span class="muted ci">[−1.1, +8.6]</span></td><td class="n">−4.6 <span class="muted ci">[−8.8, −0.2]</span><span class="muted ci">p = 0.053</span></td><td class="n">−0.6 <span class="muted ci">[−4.0, +3.3]</span></td></tr>
+      </tbody>
+      <caption>新 seed 上 MA 的心脏骤停、中风响应在 14 对里有 11 对比 MA-NoNeg 快。</caption>
+    </table>
+  </div>
+  <div class="sub">
+    <h3>站不住的：送达率的提升</h3>
+    <p>第 3 轮里及时送达率、红色伤员和对口医院的提升，在新 seed 上都没有出现，合并 30 对后也不显著。原因之一是新 seed 里调车的机会少：总指挥只调了 5 次（第 3 轮 9 次），被调去的呼救里 4 个红色伤员有 3 个及时送到，但次数太少，拉不动整体数字。这说明第 3 轮看到的送达率提升，至少有一部分只是碰巧适合 seed 0–4。</p>
+  </div>
+  <div class="sub">
+    <h3>站得住的：危急呼救来得更快</h3>
+    <p>MA 让心脏骤停和中风这类时间最紧的呼救更快有车到。这个结果在第 2 轮、第 3 轮和新 seed 上方向都一样，合并 30 对后平均快 10.6 分钟，p = 0.0008，是整个项目里最稳定的发现。可能的原因是总指挥在冲突时把车优先给更紧急的呼救，我们还没有逐条追到每一次的来源。对心脏骤停来说到场时间非常关键，但我们的“及时送达”只看送到医院的时间，所以这个好处没有完全体现在送达率里。</p>
+  </div>
+  <div class="sub">
+    <h3>和规则方法比（合并 30 对）</h3>
+    <p>MA 的对口医院比例比 B1 高 0.115（95% 区间 [+0.081, +0.151]，p &lt; 0.001），这一点在每一轮、每一批 seed 上都成立。及时送达率略低于 B1（−0.017，不显著）。</p>
+  </div>
+  <p class="bridge">把所有结果放在一起，可以回答第 1 节提出的问题了。</p>
+</section>
+
+<!-- 14 -->
 <section id="end">
-  <h2><span class="no">13</span>结论、局限和下一步</h2>
+  <h2><span class="no">14</span>结论、局限和下一步</h2>
   <div class="sub">
     <h3>结论</h3>
-    <p>在我们的模拟里，agent 之间的沟通和协调比规则方法送到对口医院的伤员更多，在多起事故同时发生时响应更快。协商本身（MA 对比 MA-NoNeg）在第 3 轮带来了显著提升：及时送达率 +0.042，红色伤员 +0.098。提升主要来自总指挥在事故之间调配救护车，也就是协商作用在了真正的瓶颈上。</p>
+    <p><b>agent 系统整体：</b>和规则方法比，送到对口专科医院的伤员明显更多（+0.115，在所有轮次和 seed 上都成立），及时送达率和规则方法基本持平。</p>
+    <p><b>协商本身：</b>可以稳定测出来的好处是心脏骤停、中风这类最紧急的呼救平均早 10.6 分钟有车到（30 对，p = 0.0008）。第 3 轮在 seed 0–4 上看到的送达率提升，在新 seed 上没有重现，不能算作可靠结论。</p>
+    <p>所以，对作业的问题“协商有没有带来可衡量的改进”，我们的回答是：有，但改进集中在“把稀缺的救护车先给最危急的呼救”，而不是“选对医院”。这也和第 11 节的分析一致：瓶颈是救护车，不是医院。</p>
   </div>
   <div class="findings">
     <div class="finding"><div><h3>先找原因，再信结论</h3><p>第 1 轮的提升来自 bug。如果只看数字，我们会得出错误的结论。</p></div></div>
     <div class="finding"><div><h3>用结果指标判断，而不是过程指标</h3><p>“红色伤员多快离开现场”看起来合理，却让我们禁止了一个有用的决定。最后要看的是救没救到人。</p></div></div>
-    <div class="finding"><div><h3>协商要作用在瓶颈上</h3><p>只协商送哪家医院，改进空间很小；救护车不够才是瓶颈。让总指挥在事故之间调车后，协商的作用才显现出来。</p></div></div>
+    <div class="finding"><div><h3>协商要作用在瓶颈上</h3><p>只协商送哪家医院，改进空间很小；救护车不够才是瓶颈。稳定的好处正是出现在“车先给谁”这件事上。</p></div></div>
+    <div class="finding"><div><h3>调试用过的数据不能用来下结论</h3><p>第 3 轮在调试用的 seed 上显著，换成新 seed 就消失了。只有经过新 seed 验证的结论才写进最终结论。</p></div></div>
     <div class="finding"><div><h3>模型能力决定冲突能不能出现</h3><p>14b 被提醒后大多能改对，3b 大多不改。3b 调度常常不按“要快”的角色办事，冲突出现得少，协商的作用就被削弱了。</p></div></div>
   </div>
   <div class="sub">
     <h3>局限</h3>
     <ul>
-      <li><b>同样的 seed 用来调试和评估。</b>三轮都用 seed 0–4，第 2、3 轮的修改是看了这些结果才做的，提升可能有一部分只适合这几个 seed。我们正在 seed 5–9 上重跑第 3 轮的设置（作业 11449188），这几个 seed 调试时从未用过。结果出来后会补进这里，提升不成立也会照实写。</li>
-      <li>每个场景只有 5 个 seed，样本不大，p 值只作参考。</li>
-      <li>总指挥看到的“多少分钟后救出下一个人”是模拟器里的真实值，现实中只是救援队的估计。</li>
+      <li>每个场景每批只有 5 个 seed，合并后 30 对，样本仍然不大；送达率上 +0.02 左右的差别需要更多 seed 才能判断。</li>
+            <li>总指挥看到的“多少分钟后救出下一个人”是模拟器里的真实值，现实中只是救援队的估计。</li>
       <li>城市、医院和伤员都是合成的，参数参考了公开资料，没有用真实数据校准。</li>
     </ul>
   </div>
   <div class="sub">
     <h3>下一步</h3>
     <ul>
-      <li>在新 seed 上验证第 3 轮的结论（进行中）。</li>
+      <li>增加 seed 数量，确认送达率上的小幅差别是否存在。</li>
       <li>如果需要，把模型换成 OpenAI 的 gpt-4.1 / gpt-4.1-mini 再跑一组，看更强的模型能不能让冲突更真实、协商作用更大。只改配置，不改代码。</li>
     </ul>
   </div>
@@ -815,7 +851,7 @@ temperature: 0</pre>
         <tr><td>结构化消息：发送方、接收方、消息类型、事故编号、建议动作</td><td>第 5 节；另加原因代码、轮次、线程编号</td></tr>
         <tr><td>需求冲突时协商</td><td>第 2、5 节；调度和医院协调来回改派，谈不拢或抢车时由总指挥裁决</td></tr>
         <tr><td>合成环境；用 LLM 等方法生成合成数据，可复现，假设写清楚</td><td>第 3 节；固定 seed 生成事故，LLM 写接警记录，假设在 <code>docs/assumptions.md</code></td></tr>
-        <tr><td>证明协商带来可衡量的提升</td><td>第 9–12 节；消融实验 + 配对统计检验</td></tr>
+        <tr><td>证明协商带来可衡量的提升</td><td>第 9–13 节；消融实验 + 配对统计检验 + 新 seed 验证</td></tr>
         <tr><td>Streamlit / Plotly 可视化</td><td><code>app/streamlit_app.py</code>：事故地图、资源面板、agent 活动、分配和协商历史、指标曲线、方法对比，可按分钟回放</td></tr>
       </tbody>
     </table>
