@@ -169,8 +169,8 @@ def test_redirect_cancels_old_trip_and_needs_empty_ambulance():
     assert sim.cad.apply(ReassignUnit("A0", "I1")).reason == "UNIT_BUSY"
 
 
-def test_only_surplus_ambulances_can_be_redirected():
-    from ers.env.entities import UnitStatus
+def test_which_ambulances_can_be_redirected():
+    from ers.env.entities import PatientStatus, UnitStatus
     from ers.policies.ma import MultiAgentPolicy
     sim = Simulation(make_scenario(), Scripted({}))
     pol = MultiAgentPolicy(backend="mock")
@@ -178,7 +178,16 @@ def test_only_surplus_ambulances_can_be_redirected():
     assert sim.cad.apply(AssignUnits("I2", ["A3"])).ok              # I2 needs one trip: A3 is not spare
     assert pol._waiting_units(sim) == []
     assert sim.cad.apply(AssignUnits("I2", ["A4"])).ok              # a second empty ambulance is surplus
-    assert [w["amb"].id for w in pol._waiting_units(sim)] in (["A3"], ["A4"])
-    amb = sim.ambulances["A1"]                                       # waiting on scene for the trapped patient
+    spare = pol._waiting_units(sim)
+    assert [w["amb"].id for w in spare] in (["A3"], ["A4"]) and spare[0]["why"].startswith("surplus")
+    amb = sim.ambulances["A1"]                                       # on scene before triage: not waiting yet
     amb.status, amb.incident_id = UnitStatus.ON_SCENE, "I1"
     assert "A1" not in [w["amb"].id for w in pol._waiting_units(sim)]
+    inc = sim.incidents["I1"]
+    sim._first_on_scene(inc)
+    assert "A1" not in [w["amb"].id for w in pol._waiting_units(sim)]   # patients ready to load
+    for p in inc.patients:                                           # the others have left: only P0 is still trapped
+        if p.status == PatientStatus.READY:
+            p.status = PatientStatus.TRANSPORTING
+    w = {w["amb"].id: w for w in pol._waiting_units(sim)}["A1"]
+    assert w["why"] == "waiting_for_extrication" and w["trapped_left"] >= 1 and w["next_freed_in_min"] is None

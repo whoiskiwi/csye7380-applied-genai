@@ -196,3 +196,17 @@ over the rule baselines on specialty match and on response times under overload.
 multi-round negotiation is not significant in these scenarios, and the analysis above shows why:
 the decision it controls (which hospital) has little room for improvement once single-round answers
 are checked against the role rules.
+
+## Changes for round 3
+
+Applied to MA and MA-NoNeg alike where both have the step (redirects exist only in MA).
+
+| Change | Where |
+|---|---|
+| An ambulance waiting on scene while every patient left there is still trapped may be redirected again. The commander sees how many are trapped (and how many red) and when the rescue team will free the next one, and redirects only to a more urgent incident and only if the next patient is not freed within 15 minutes; checked by a role-rule check. Surplus ambulances stay redirectable as before | `policies/ma.py` `_waiting_units`, `_retask`; prompt `resource_allocation.md` v5; test `test_which_ambulances_can_be_redirected` |
+| Dispatch's first transport proposal gets a role-rule check: the nearest option that can take the load, or for red patients the nearest in-window specialty match | `policies/ma.py` `_transport` |
+| Same scenarios, seeds and methods as round 2 | `configs/exp_mvp_v3.yaml` |
+
+## Round 3 (`configs/exp_mvp_v3.yaml`, seeds 0–4)
+
+Not run yet.

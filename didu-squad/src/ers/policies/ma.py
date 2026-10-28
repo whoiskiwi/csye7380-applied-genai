@@ -268,20 +268,36 @@ class MultiAgentPolicy:
 
     # ------------------------------------------------------------------ Ⓐ redirect waiting units (full MA only)
     def _waiting_units(self, sim):
-        """Assigned ambulances that carry nobody and are surplus where they are: an incident keeps as many empty
-        ambulances as it still needs trips (the closest ones), because trapped patients, often the most hurt,
-        still need a ride when they are freed. Only the rest may be redirected."""
+        """Assigned ambulances that carry nobody. An incident keeps as many empty ambulances as it still needs trips
+        (the closest ones); the rest are surplus. A kept ambulance that is on scene while every patient left there is
+        still trapped is only waiting for the extrication: it may also be redirected, but the commander sees how long
+        the next patient is expected to stay trapped and weighs that against the call it would go to."""
         out = []
         for inc in sim.active_incidents():
-            ambs, _ = sim.units_at(inc)
+            ambs, teams = sim.units_at(inc)
             empty = [a for a in ambs if not a.patient_ids and a.status.value in ("en_route", "on_scene")]
             if any(a.status.value == "on_scene" for a in empty) and \
                     any(p.status == PatientStatus.READY for p in inc.patients):
                 continue                                  # patients are ready to load right now
             empty.sort(key=lambda a: sim.geo.travel_time(sim.position(a), inc.location))
-            for amb in empty[trips_needed(sim, inc):]:
-                why = "surplus_on_scene" if amb.status.value == "on_scene" else "surplus_en_route"
-                out.append({"amb": amb, "why": why, "incident": inc})
+            keep = trips_needed(sim, inc)
+            left = [p for p in inc.patients if p.status in (PatientStatus.WAITING, PatientStatus.TRAPPED,
+                                                            PatientStatus.EXTRICATING, PatientStatus.READY)]
+            trapped_only = inc.triaged and left and all(p.status in (PatientStatus.TRAPPED, PatientStatus.EXTRICATING)
+                                                        for p in left)
+            busy = [t.busy_until - sim.t for t in teams if t.busy_until is not None and t.busy_until >= sim.t]
+            for i, amb in enumerate(empty):
+                if i >= keep:
+                    why = "surplus_on_scene" if amb.status.value == "on_scene" else "surplus_en_route"
+                elif trapped_only and amb.status.value == "on_scene":
+                    why = "waiting_for_extrication"
+                else:
+                    continue
+                out.append({"amb": amb, "why": why, "incident": inc,
+                            "trapped_left": len(left) if why == "waiting_for_extrication" else 0,
+                            "red_trapped": sum(p.true_color == Color.RED for p in left) if why == "waiting_for_extrication" else 0,
+                            # minutes until the next trapped patient is free; None = no rescue team working yet
+                            "next_freed_in_min": min(busy) if busy and why == "waiting_for_extrication" else None})
         return out
 
     def _retask(self, sim):
@@ -306,7 +322,9 @@ class MultiAgentPolicy:
                          "ambulance_candidates": [{
                              "unit_id": w["amb"].id, "eta": sim.geo.travel_time(sim.position(w["amb"]), i.location),
                              "als": w["amb"].als, "reassignable": True, "currently_at": w["incident"].id,
-                             "current_incident_priority": w["incident"].priority or 99, "why_free": w["why"]}
+                             "current_incident_priority": w["incident"].priority or 99, "why_free": w["why"],
+                             **({"trapped_left": w["trapped_left"], "red_trapped": w["red_trapped"],
+                                 "next_freed_in_min": w["next_freed_in_min"]} if w["why"] == "waiting_for_extrication" else {})}
                              for w in sorted(waiting, key=lambda w: sim.geo.travel_time(sim.position(w["amb"]), i.location))]})
         thread = self.bus.new_thread()
         self.conflicts += 1
@@ -316,10 +334,29 @@ class MultiAgentPolicy:
                       f"{[w['amb'].id for w in waiting]}", payload={"starving": [r["id"] for r in rows]},
                       thread_id=thread, reason_code="HIGHER_PRIORITY")
         conflict = {"kind": "units", "note": "redirect waiting units", "incidents": rows}
+        by_unit = {w["amb"].id: w for w in waiting}
+        prio = {r["id"]: r["priority"] for r in rows}
+
+        def role_rules(o: RulingOutput):
+            """Redirect rule of the resource_allocation prompt."""
+            bad = []
+            for a in o.unit_assignments:
+                for uid in a.ambulance_ids:
+                    w = by_unit.get(uid)
+                    if w is None or a.incident_id not in prio:
+                        continue
+                    if prio[a.incident_id] >= (w["incident"].priority or 99):
+                        bad.append(f"{uid}: {a.incident_id} is not more urgent than {w['incident'].id}")
+                    elif w["why"] == "waiting_for_extrication" and w["next_freed_in_min"] is not None \
+                            and w["next_freed_in_min"] <= 15:
+                        bad.append(f"{uid}: the next patient at {w['incident'].id} is freed in "
+                                   f"{w['next_freed_in_min']} min, so keep it there")
+            return "; ".join(bad[:3]) or None
+
         out = self._run("ResourceAllocation", "ResourceAllocation", prompt("resource_allocation"), RulingOutput,
                         {"task": "ruling", "kind": "units", "note": "no idle ambulance; you may redirect waiting units",
                          "t": sim.t, "idle_ambulances": 0, "incidents": rows, "dispatch_proposal": []},
-                        T.resource_allocation_tools(conflict))
+                        T.resource_allocation_tools(conflict), soft=role_rules)
         if out is None:
             self._fallback(sim, "ruling_redirect")
             return
@@ -485,9 +522,29 @@ class MultiAgentPolicy:
             got = {p.ambulance_id for p in o.proposals}
             return f"propose a hospital for every ambulance; missing {sorted(set(items) - got)}" if set(items) - got else None
 
+        def role_rules(o: TransportProposalsOutput):
+            """Proposal rule of the dispatch_transport prompt: nearest option that can take the load; for red
+            patients the nearest match_in_window option if there is one."""
+            bad = []
+            for p in o.proposals:
+                if p.ambulance_id not in items:
+                    continue
+                opts = [x for x in items[p.ambulance_id]["options"] if x["suitability"] != "cannot_take"]
+                if not opts:
+                    continue
+                want = opts[0]
+                if items[p.ambulance_id]["has_red"]:
+                    want = next((x for x in opts if x["suitability"] == "match_in_window"), want)
+                if p.hospital_id != want["hospital_id"]:
+                    why = "the nearest match_in_window option for a red patient" \
+                        if want["suitability"] == "match_in_window" and items[p.ambulance_id]["has_red"] \
+                        else "the nearest option that is not cannot_take"
+                    bad.append(f"{p.ambulance_id}: propose {want['hospital_id']}, {why}")
+            return "; ".join(bad[:3]) or None
+
         out = self._run("Dispatch", "Dispatch", prompt("dispatch_transport"), TransportProposalsOutput,
                         {"task": "transport_propose", "t": sim.t, "ambulances": amb_rows}, T.dispatch_tools(sim),
-                        check_props)
+                        check_props, role_rules)
         proposal: dict[str, str] = {}
         if out is None:
             self._fallback(sim, "transport_propose")
