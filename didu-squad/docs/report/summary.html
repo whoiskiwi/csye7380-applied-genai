@@ -125,7 +125,8 @@ svg { width: 100%; height: auto; display: block; overflow: visible; }
 footer { color: var(--ink-3); font-size: .85rem; border-top: 1px solid var(--rule); padding-top: 16px; }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
 .bridge { border-left: 2px solid var(--accent); padding: 2px 0 2px 12px; color: var(--ink-2); font-weight: 500; }
-.round p.note { max-width: 66ch; }
+.round p.note, .round ol.note { max-width: 70ch; }
+.round ol.note { display: grid; gap: 6px; }
 </style>
 <div class="wrap">
 
@@ -187,24 +188,40 @@ footer { color: var(--ink-3); font-size: .85rem; border-top: 1px solid var(--rul
   <h2><span class="no">04</span>四次实验</h2>
   <div class="rounds">
     <div class="round">
-      <div class="tag">第 1 轮 · seed 0–2</div>
+      <div class="tag">第 1 轮 · exp_mvp · seed 0–2 · 36 次运行</div>
       <h3>看似有效，其实是 bug</h3>
-      <p class="note">“接受”会悄悄换医院、轻伤员被送去远处的创伤中心等 bug，对 MA-NoNeg 伤害更大，让 MA 显得更好。修复 bug，改 prompt。</p>
+      <p class="note"><b>结果：</b>S1 车祸里 MA 及时送达率 0.737，MA-NoNeg 只有 0.456，看起来协商很有效；但 S3 食物中毒里 MA 反而更差（0.802 对 0.833）。我们去读决策日志，找到 5 个问题：</p>
+      <ol class="note">
+        <li><b>“接受”会悄悄换医院。</b>S3 seed 1 第 11 分钟：调度提议把一名黄色中毒伤员送 H3（13 分钟，对口），医院协调回答“ACCEPT H1”（28 分钟，也对口）。代码直接用了 H1，伤员被送去远一倍的医院，中间没有任何协商。</li>
+        <li><b>轻伤员被标成“不对口”。</b>标签用了完整的专科表，绿色轻伤员被改派到河对岸的创伤中心。S3 里规则方法 B1 有 54/72 趟送近的 H3（平均 11.0 分钟），MA 只有 35 趟（平均 14.7 分钟），车回来得晚，后面的呼救等得更久。</li>
+        <li><b>没必要的改派太多。</b>S5 里医院协调改派 165 次、接受只有 32 次，最常见的理由是“负载均衡”，即在同样合适的医院之间换来换去。209 个送院决定里有 97 个（46%）谈满 3 轮，交给了总指挥。</li>
+        <li><b>总指挥裁决选错。</b>97 次裁决里有 31 次没选“最合适里最近的”，例如放着 13 分钟的对口医院不选，选了 24 分钟的不对口医院。</li>
+        <li><b>调车调走了等被困者的车。</b>在现场等解救的车被当成空车调去别处。我们当时认为这会伤害伤势最重的被困者（第 2 轮发现这个判断是错的）。</li>
+      </ol>
+      <p class="note"><b>改了什么：</b>“接受”只能指提议的那家医院；轻伤员在所有能收的医院都算对口；医院协调 prompt 改为“同样合适的另一家不是改派理由”；总指挥裁决改为“先看适合程度，再看路程”；禁止调走等被困者的车；新增角色规则检查；seed 从 3 个增加到 5 个。</p>
     </div>
     <div class="round">
-      <div class="tag">第 2 轮 · seed 0–4</div>
+      <div class="tag">第 2 轮 · exp_mvp_v2 · seed 0–4 · 60 次运行</div>
       <h3>差距消失，找到瓶颈</h3>
-      <p class="note">只协商送哪家医院几乎没有改进空间；真正的瓶颈是救护车不够。第 1 轮禁止调车也是错的。放开调车：总指挥可以把空等被困者的车调去更紧急的呼救。</p>
+      <p class="note"><b>结果：</b>MA 和 MA-NoNeg 的及时送达率差 −0.012，没有区别。在第 1 轮也跑过的 seed 0–2 上，MA-NoNeg 从 0.626 升到 0.721，MA 从 0.706 变成 0.699：第 1 轮的 bug 主要伤害的是 MA-NoNeg，修好后它追上来了。我们继续查，找到 3 个原因：</p>
+      <ol class="note">
+        <li><b>选医院几乎没有改进空间。</b>红色伤员装车那一刻，有一家既对口、又能在 60 分钟内送到的医院的情况：S1 只有 10/34 次，S5 只有 10/89 次。有的时候两种方法都选对了（MA 45/48，MA-NoNeg 46/46）。其余的伤员在送院前就耽误了：S5 里红色伤员平均等 62 分钟才有第一辆车，再等 83 分钟才被拉走。</li>
+        <li><b>第 1 轮禁止调车是错的。</b>MA 在 S1 少救的正好是心脏骤停病人：seed 0 的 I03 离开现场从第 51 分钟推迟到第 94 分钟，seed 1 的 I03 从 47 推迟到 93，I05 从 44 推迟到 108，全部超时。第 1 轮总指挥在第 28 分钟把车祸现场空等的车调去了这些呼救；第 2 轮禁止后，一次调车都没有发生。而车祸现场的被困伤员两轮都没能及时送到：附近没有来得及的创伤中心，留着车也救不及时。</li>
+        <li><b>3b 调度不按自己的角色办事。</b>调度只有 40% 的情况按“选最近、能收的医院”提方案，有 74 次直接提了更远、更对口的医院，冲突根本没出现，协商无事可做。</li>
+      </ol>
+      <p class="note"><b>改了什么：</b>总指挥 prompt v5：车在现场等、剩下的伤员全都被困时可以调走；总指挥能看到还有几人被困、救援小队预计多少分钟后救出下一个人，只调去更紧急的事故，而且下一个人 15 分钟内救不出来才调。调度第一次提出的送院方案也加上规则检查。</p>
     </div>
     <div class="round">
-      <div class="tag">第 3 轮 · seed 0–4</div>
+      <div class="tag">第 3 轮 · exp_mvp_v3 · seed 0–4 · 60 次运行</div>
       <h3>送达率显著提升</h3>
-      <p class="note">MA 比 MA-NoNeg 及时送达率 +0.042，红色伤员 +0.098。但这批 seed 也是调试用的，需要用新数据验证。</p>
+      <p class="note"><b>结果：</b>MA 比 MA-NoNeg 及时送达率 +0.042（p = 0.041），红色伤员 +0.098（p = 0.006），S1 从 0.726 升到 0.821。总指挥一共调了 9 次车（S1 4 次、S5 5 次），都是把车祸现场空等的车调去更紧急的呼救，那边 9 个红色伤员有 7 个及时送到；车祸现场救到的人数没有减少（S1 1 对 1，S5 8 对 7）。给调度加的规则检查效果很小：3b 被提醒后只改对 26%。</p>
+      <p class="note"><b>问题：</b>seed 0–4 也是我们找问题、改代码用的那批事故，提升可能只是碰巧适合它们，需要用新数据验证。</p>
     </div>
     <div class="round final">
-      <div class="tag">新 seed 验证 · seed 5–9（从未见过）</div>
+      <div class="tag">第 4 次：新 seed 验证 · exp_mvp_v3_new_seeds · seed 5–9（从未见过）· 60 次运行</div>
       <h3>一个结论成立，一个不成立</h3>
-      <p class="note">送达率的提升消失了；危急呼救更快有车到这一点仍然成立，而且更明显。</p>
+      <p class="note"><b>不成立：</b>代码和第 3 轮完全相同，及时送达率之差变成 −0.005，红色伤员 −0.033。新 seed 里调车的机会少，总指挥只调了 5 次（被调去的呼救 4 个红色伤员有 3 个及时送到），拉不动整体数字。</p>
+      <p class="note"><b>成立：</b>心脏骤停、中风呼救 MA 平均早 13.5 分钟有车到（p = 0.004），14 对里 11 对更快。和第 3 轮合并 30 对，平均早 10.6 分钟，p = 0.0008。</p>
     </div>
   </div>
 </section>
