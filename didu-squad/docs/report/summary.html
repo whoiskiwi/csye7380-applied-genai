@@ -1,6 +1,6 @@
-<title>协商实验简报</title>
+<title>Negotiation Experiment Brief</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@600;700&family=Noto+Sans+SC:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
 /* Layout: one reading column (dispatch-log feel) with a contents strip; project design first, then the three rounds. */
 :root {
@@ -20,8 +20,8 @@
   --warn: #9a6a00;
   --good-bg: #e6f2ea;
   --warn-bg: #f7efd9;
-  --display: "Noto Serif SC", "Songti SC", serif;
-  --body: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --display: "Source Serif 4", Georgia, serif;
+  --body: "IBM Plex Sans", system-ui, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
   color-scheme: light;
 }
@@ -131,163 +131,164 @@ footer { color: var(--ink-3); font-size: .85rem; border-top: 1px solid var(--rul
 <div class="wrap">
 
 <header style="display:grid;gap:12px">
-  <div class="eyebrow">CSYE7380 期中项目 · 多智能体应急协调 · 简版报告</div>
-  <h1>协商实验简报</h1>
-  <p class="lede">我们用 OpenAI Agents SDK 搭了 7 个分工不同的 agent，在模拟城市里调度救护车、分配医院，并测量 agent 之间的<b>协商</b>能不能让急救更好。</p>
+  <div class="eyebrow">CSYE7380 mid-term project · Multi-agent emergency response · Short report</div>
+  <h1>Negotiation Experiment Brief</h1>
+  <p class="lede">We built seven agents with different roles using the OpenAI Agents SDK. They dispatch ambulances and choose hospitals in a simulated city, and we measured whether <b>negotiation</b> between them improves the emergency response.</p>
 </header>
 
-<section aria-label="结论">
+<section aria-label="Conclusion">
   <div class="status">
-    <div class="chip good"><b>站得住：危急呼救更快有车到</b><span>心脏骤停、中风平均早 10.6 分钟（30 对，p = 0.0008），新数据上同样成立</span></div>
-    <div class="chip warn"><b>站不住：送达率的提升</b><span>调试数据上显著（+0.042），新数据上消失（−0.005），不作为结论</span></div>
+    <div class="chip good"><b>Holds: urgent calls get an ambulance sooner</b><span>Cardiac arrest and stroke calls are reached 10.6 min earlier on average (30 pairs, p = 0.0008), and this also holds on unseen data</span></div>
+    <div class="chip warn"><b>Does not hold: more patients served in time</b><span>Significant on the development seeds (+0.042), gone on unseen seeds (−0.005); not claimed</span></div>
   </div>
 </section>
 
 <section>
-  <h2><span class="no">01</span>流程</h2>
-  <p>接线员记录来电 → 事故评估 agent 排优先级 → 调度 agent 派车 → 伤员装车后，调度提议送哪家医院，医院协调 agent 接受、拒绝或改派（最多 3 轮）→ 谈不拢或两起事故抢车时，总指挥 agent 裁决。所有决定都由 CAD 代码检查后才执行。</p>
-  <div class="figure-img"><img src="workflow_zh.png" alt="工作流程图：接线员、事故评估、调度、医院协调、医院、资源分配 agent 与 CAD 之间的消息流"></div>
-  <p class="note">红色框用 14b 模型，绿色框用 3b 模型，灰色框是代码。实线是每起事故都走的主流程，虚线只在冲突或升级时出现。</p>
+  <h2><span class="no">01</span>Workflow</h2>
+  <p>The call-taker logs each call → the Incident Assessment agent ranks incidents → the Dispatch agent sends ambulances → once patients are loaded, Dispatch proposes a hospital and the Hospital Coordination agent accepts, rejects or counters it (up to 3 rounds) → if they cannot agree, or two incidents compete for the same ambulance, the commander agent rules. Every decision is checked by the CAD code before it is carried out.</p>
+  <div class="figure-img"><img src="workflow.png" alt="Workflow diagram: messages between the call-taker, Incident Assessment, Dispatch, Hospital Coordination, Hospital and Resource Allocation agents and the CAD"></div>
+  <p class="note">Red boxes use the 14b model, green boxes the 3b model, grey boxes are plain code. Solid lines are the main flow every incident follows; dashed lines appear only on conflict or escalation.</p>
 </section>
 
 <section>
-  <h2><span class="no">02</span>模型和运行环境</h2>
+  <h2><span class="no">02</span>Models and environment</h2>
   <div class="table-box">
     <table>
       <tbody>
-        <tr><td class="nw">agent 框架</td><td>OpenAI Agents SDK 0.24：Agent、Runner、结构化输出、工具调用</td></tr>
-        <tr><td class="nw">模型</td><td>阿里千问开源模型：<b>qwen2.5:14b</b>（医院协调、总指挥），<b>qwen2.5:3b</b>（事故评估、调度、3 个医院）</td></tr>
-        <tr><td class="nw">模型服务</td><td>Ollama 0.6.8，提供和 OpenAI 相同的 API 接口，SDK 代码不用改，不需要 API key、不花钱</td></tr>
-        <tr><td class="nw">硬件</td><td>Northeastern Explorer 集群，一块 Tesla V100 32 GB</td></tr>
-        <tr><td class="nw">参数</td><td>temperature 0，上下文 8192 tokens；每次运行约 190 次模型调用</td></tr>
-        <tr><td class="nw">复现</td><td>所有模型回答都有缓存（约 1.4 万条），不用 GPU 也能逐条重现结果</td></tr>
-        <tr><td class="nw">换成 OpenAI</td><td>改一行配置 <code>backend: openai</code>：14b → gpt-4.1，3b → gpt-4.1-mini</td></tr>
+        <tr><td class="nw">Agent framework</td><td>OpenAI Agents SDK 0.24: Agent, Runner, structured outputs, tool calls</td></tr>
+        <tr><td class="nw">Models</td><td>Alibaba's open-source Qwen models: <b>qwen2.5:14b</b> (Hospital Coordination, commander) and <b>qwen2.5:3b</b> (Incident Assessment, Dispatch, three hospitals)</td></tr>
+        <tr><td class="nw">Model server</td><td>Ollama 0.6.8 with an OpenAI-compatible API, so the SDK code is unchanged; no API key and no cost</td></tr>
+        <tr><td class="nw">Hardware</td><td>Northeastern Explorer cluster, one Tesla V100 32 GB</td></tr>
+        <tr><td class="nw">Settings</td><td>Temperature 0, context 8,192 tokens; about 190 model calls per run</td></tr>
+        <tr><td class="nw">Reproducibility</td><td>Every model response is cached (about 14,000); runs replay event by event without a GPU</td></tr>
+        <tr><td class="nw">Switching to OpenAI</td><td>One config line, <code>backend: openai</code>: 14b → gpt-4.1, 3b → gpt-4.1-mini</td></tr>
       </tbody>
     </table>
   </div>
 </section>
 
 <section>
-  <h2><span class="no">03</span>怎么证明协商有用</h2>
-  <p>同样的 agent、模型、prompt 和事故，只改一件事：允许协商（<b>MA</b>）或不允许（<b>MA-NoNeg</b>）。两者的差别只能来自协商。另加两个不用模型的规则方法作参照。</p>
+  <h2><span class="no">03</span>How we test whether negotiation helps</h2>
+  <p>Same agents, models, prompts and incidents; only one thing changes: negotiation allowed (<b>MA</b>) or not (<b>MA-NoNeg</b>). Any difference between the two can only come from negotiation. Two rule-based methods without models serve as references.</p>
   <div class="table-box">
     <table>
-      <thead><tr><th>方法</th><th>说明</th></tr></thead>
+      <thead><tr><th>Method</th><th>Description</th></tr></thead>
       <tbody>
-        <tr><td class="nw">B0</td><td>代码：先来先服务，送最近能收的医院</td></tr>
-        <tr><td class="nw">B1</td><td>代码：按分诊指南排优先级，送时限内最近的对口医院</td></tr>
-        <tr><td class="nw">MA-NoNeg</td><td>agent，但医院协调只能接受或拒绝 1 次，没有总指挥、不能调车</td></tr>
-        <tr><td class="nw">MA</td><td>agent，最多 3 轮改派，总指挥裁决和调车</td></tr>
+        <tr><td class="nw">B0</td><td>Code: first come first served, nearest hospital that can take the patient</td></tr>
+        <tr><td class="nw">B1</td><td>Code: priority by field-triage guidelines, nearest specialty-matched hospital within the time window</td></tr>
+        <tr><td class="nw">MA-NoNeg</td><td>Agents, but Hospital Coordination can only accept or reject once; no commander, no redirects</td></tr>
+        <tr><td class="nw">MA</td><td>Agents with up to 3 rounds of counter-proposals, commander rulings and redirects</td></tr>
       </tbody>
     </table>
   </div>
-  <p class="note">3 个场景：S1 高速连环车祸、S3 宴会食物中毒、S5 两起同时发生。每个（场景, seed）上所有方法面对完全相同的事故，配对比较，用 bootstrap 95% 置信区间和 Wilcoxon 检验。</p>
+  <p class="note">Three scenarios: S1 freeway pile-up, S3 banquet food poisoning, S5 both at once. For every (scenario, seed) all methods face exactly the same incidents, so results are compared in pairs with 95 % bootstrap confidence intervals and Wilcoxon tests.</p>
 </section>
 
 <section>
-  <h2><span class="no">04</span>四次实验</h2>
+  <h2><span class="no">04</span>Four experiments</h2>
   <div class="rounds">
     <div class="round">
-      <div class="tag">第 1 轮 · exp_mvp · seed 0–2 · 36 次运行</div>
-      <h3>看似有效，其实是 bug</h3>
-      <p class="note"><b>结果：</b>S1 车祸里 MA 及时送达率 0.737，MA-NoNeg 只有 0.456，看起来协商很有效；但 S3 食物中毒里 MA 反而更差（0.802 对 0.833）。我们去读决策日志，找到 5 个问题：</p>
+      <div class="tag">Round 1 · exp_mvp · seeds 0–2 · 36 runs</div>
+      <h3>Looked effective, but it was bugs</h3>
+      <p class="note"><b>Result:</b> in the S1 pile-up MA served 0.737 of patients in time and MA-NoNeg only 0.456, so negotiation looked very effective; but in S3 food poisoning MA was worse (0.802 vs 0.833). Reading the decision logs, we found five problems:</p>
       <ol class="note">
-        <li><b>“接受”会悄悄换医院。</b>S3 seed 1 第 11 分钟：调度提议把一名黄色中毒伤员送 H3（13 分钟，对口），医院协调回答“ACCEPT H1”（28 分钟，也对口）。代码直接用了 H1，伤员被送去远一倍的医院，中间没有任何协商。</li>
-        <li><b>轻伤员被标成“不对口”。</b>标签用了完整的专科表，绿色轻伤员被改派到河对岸的创伤中心。S3 里规则方法 B1 有 54/72 趟送近的 H3（平均 11.0 分钟），MA 只有 35 趟（平均 14.7 分钟），车回来得晚，后面的呼救等得更久。</li>
-        <li><b>没必要的改派太多。</b>S5 里医院协调改派 165 次、接受只有 32 次，最常见的理由是“负载均衡”，即在同样合适的医院之间换来换去。209 个送院决定里有 97 个（46%）谈满 3 轮，交给了总指挥。</li>
-        <li><b>总指挥裁决选错。</b>97 次裁决里有 31 次没选“最合适里最近的”，例如放着 13 分钟的对口医院不选，选了 24 分钟的不对口医院。</li>
-        <li><b>调车调走了等被困者的车。</b>在现场等解救的车被当成空车调去别处。我们当时认为这会伤害伤势最重的被困者（第 2 轮发现这个判断是错的）。</li>
+        <li><b>“Accept” silently changed the hospital.</b> S3 seed 1, minute 11: Dispatch proposed H3 (13 min, specialty match) for a yellow poisoning patient; Hospital Coordination answered “ACCEPT H1” (28 min, also a match). The code used H1, so the patient went to a hospital twice as far away with no negotiation at all.</li>
+        <li><b>Walking wounded were labelled “not a match”.</b> The labels used the full specialty table, so green patients were countered to the trauma center across the river. In S3, rule baseline B1 made 54 of 72 trips to the nearby H3 (11.0 min on average), MA only 35 (14.7 min). Ambulances came back later and the next callers waited longer.</li>
+        <li><b>Too many needless counter-proposals.</b> In S5, Hospital Coordination countered 165 times and accepted only 32 times, mostly for “load balance”, i.e. switching between equally suitable hospitals. 97 of 209 transport decisions (46 %) used all 3 rounds and went to the commander.</li>
+        <li><b>Commander rulings picked the wrong hospital.</b> 31 of 97 rulings did not pick the nearest among the best-suited hospitals, e.g. a non-matched hospital 24 min away over a matched one 13 min away.</li>
+        <li><b>Redirects took ambulances away from trapped patients.</b> An ambulance waiting on scene for an extrication counted as free and was sent elsewhere. We thought this hurt the most injured trapped patients (round 2 showed this judgement was wrong).</li>
       </ol>
-      <p class="note"><b>改了什么：</b>“接受”只能指提议的那家医院；轻伤员在所有能收的医院都算对口；医院协调 prompt 改为“同样合适的另一家不是改派理由”；总指挥裁决改为“先看适合程度，再看路程”；禁止调走等被困者的车；新增角色规则检查；seed 从 3 个增加到 5 个。</p>
+      <p class="note"><b>What we changed:</b> “accept” can only mean the proposed hospital; green patients count as matched at every hospital that can treat them; the Hospital Coordination prompt now says another hospital of the same suitability is not a reason to counter; commander rulings use best suitability first, then shortest travel time; ambulances waiting for trapped patients can no longer be redirected; role-rule checks added; 5 seeds instead of 3.</p>
     </div>
     <div class="round">
-      <div class="tag">第 2 轮 · exp_mvp_v2 · seed 0–4 · 60 次运行</div>
-      <h3>差距消失，找到瓶颈</h3>
-      <p class="note"><b>结果：</b>MA 和 MA-NoNeg 的及时送达率差 −0.012，没有区别。在第 1 轮也跑过的 seed 0–2 上，MA-NoNeg 从 0.626 升到 0.721，MA 从 0.706 变成 0.699：第 1 轮的 bug 主要伤害的是 MA-NoNeg，修好后它追上来了。我们继续查，找到 3 个原因：</p>
+      <div class="tag">Round 2 · exp_mvp_v2 · seeds 0–4 · 60 runs</div>
+      <h3>The gap disappeared; we found the bottleneck</h3>
+      <p class="note"><b>Result:</b> MA minus MA-NoNeg on served in window was −0.012, no difference. On seeds 0–2, which round 1 also ran, MA-NoNeg went from 0.626 to 0.721 while MA went from 0.706 to 0.699: the round-1 bugs had mostly hurt MA-NoNeg, and once fixed it caught up. Digging further, we found three reasons:</p>
       <ol class="note">
-        <li><b>选医院几乎没有改进空间。</b>红色伤员装车那一刻，有一家既对口、又能在 60 分钟内送到的医院的情况：S1 只有 10/34 次，S5 只有 10/89 次。有的时候两种方法都选对了（MA 45/48，MA-NoNeg 46/46）。其余的伤员在送院前就耽误了：S5 里红色伤员平均等 62 分钟才有第一辆车，再等 83 分钟才被拉走。</li>
-        <li><b>第 1 轮禁止调车是错的。</b>MA 在 S1 少救的正好是心脏骤停病人：seed 0 的 I03 离开现场从第 51 分钟推迟到第 94 分钟，seed 1 的 I03 从 47 推迟到 93，I05 从 44 推迟到 108，全部超时。第 1 轮总指挥在第 28 分钟把车祸现场空等的车调去了这些呼救；第 2 轮禁止后，一次调车都没有发生。而车祸现场的被困伤员两轮都没能及时送到：附近没有来得及的创伤中心，留着车也救不及时。</li>
-        <li><b>3b 调度不按自己的角色办事。</b>调度只有 40% 的情况按“选最近、能收的医院”提方案，有 74 次直接提了更远、更对口的医院，冲突根本没出现，协商无事可做。</li>
+        <li><b>Hospital choice had almost no room for improvement.</b> At the moment a red patient was loaded, a hospital that was both specialty-matched and reachable within 60 minutes existed in only 10 of 34 cases in S1 and 10 of 89 in S5. When it existed, both methods chose it (MA 45/48, MA-NoNeg 46/46). The other patients were lost before transport: in S5 a red patient waited 62 min on average for the first ambulance and another 83 min to leave the scene.</li>
+        <li><b>Banning redirects in round 1 was a mistake.</b> The red patients MA lost in S1 were exactly cardiac-arrest patients: seed 0 I03 left the scene at minute 94 instead of 51, seed 1 I03 at 93 instead of 47, I05 at 108 instead of 44, all too late. In round 1 the commander had sent an ambulance waiting at the pile-up to these calls around minute 28; with the ban, no redirect happened at all in round 2. Meanwhile the trapped patients at the pile-up were not served in time in either round: no trauma center was reachable in time, so keeping the ambulance did not save them.</li>
+        <li><b>The 3b Dispatch agent did not play its role.</b> Dispatch followed its own rule (nearest hospital that can take the patient) in only 40 % of proposals; 74 times it proposed a farther, better-matched hospital itself, so the conflict negotiation is meant to resolve never arose.</li>
       </ol>
-      <p class="note"><b>改了什么：</b>总指挥 prompt v5：车在现场等、剩下的伤员全都被困时可以调走；总指挥能看到还有几人被困、救援小队预计多少分钟后救出下一个人，只调去更紧急的事故，而且下一个人 15 分钟内救不出来才调。调度第一次提出的送院方案也加上规则检查。</p>
+      <p class="note"><b>What we changed:</b> commander prompt v5: an ambulance waiting on scene while everyone left is still trapped may be redirected; the commander sees how many are trapped and when the rescue team expects to free the next one, redirects only to a more urgent incident, and only if the next patient will not be freed within 15 minutes. Dispatch's first transport proposal also gets a role-rule check.</p>
     </div>
     <div class="round">
-      <div class="tag">第 3 轮 · exp_mvp_v3 · seed 0–4 · 60 次运行</div>
-      <h3>送达率显著提升</h3>
-      <p class="note"><b>结果：</b>MA 比 MA-NoNeg 及时送达率 +0.042（p = 0.041），红色伤员 +0.098（p = 0.006），S1 从 0.726 升到 0.821。总指挥一共调了 9 次车（S1 4 次、S5 5 次），都是把车祸现场空等的车调去更紧急的呼救，那边 9 个红色伤员有 7 个及时送到；车祸现场救到的人数没有减少（S1 1 对 1，S5 8 对 7）。给调度加的规则检查效果很小：3b 被提醒后只改对 26%。</p>
-      <p class="note"><b>问题：</b>seed 0–4 也是我们找问题、改代码用的那批事故，提升可能只是碰巧适合它们，需要用新数据验证。</p>
+      <div class="tag">Round 3 · exp_mvp_v3 · seeds 0–4 · 60 runs</div>
+      <h3>Significant gain in patients served in time</h3>
+      <p class="note"><b>Result:</b> MA beat MA-NoNeg on served in window by +0.042 (p = 0.041) and on red patients in window by +0.098 (p = 0.006); S1 rose from 0.726 to 0.821. The commander redirected 9 ambulances (4 in S1, 5 in S5), all from the pile-up to more urgent calls, and 7 of the 9 red patients there were served in time; the pile-up itself lost nothing (S1 1 vs 1, S5 8 vs 7). The Dispatch rule check did little: after the reminder the 3b model corrected only 26 % of its answers.</p>
+      <p class="note"><b>Caveat:</b> seeds 0–4 are also the incidents we used to find problems and change the code, so the gain might only suit them. It needed checking on new data.</p>
     </div>
     <div class="round final">
-      <div class="tag">第 4 次：新 seed 验证 · exp_mvp_v3_new_seeds · seed 5–9（从未见过）· 60 次运行</div>
-      <h3>一个结论成立，一个不成立</h3>
-      <p class="note"><b>不成立：</b>代码和第 3 轮完全相同，及时送达率之差变成 −0.005，红色伤员 −0.033。新 seed 里调车的机会少，总指挥只调了 5 次（被调去的呼救 4 个红色伤员有 3 个及时送到），拉不动整体数字。</p>
-      <p class="note"><b>成立：</b>心脏骤停、中风呼救 MA 平均早 13.5 分钟有车到（p = 0.004），14 对里 11 对更快。和第 3 轮合并 30 对，平均早 10.6 分钟，p = 0.0008。</p>
+      <div class="tag">Experiment 4: unseen seeds · exp_mvp_v3_new_seeds · seeds 5–9 (never seen) · 60 runs</div>
+      <h3>One finding holds, one does not</h3>
+      <p class="note"><b>Does not hold:</b> with exactly the round-3 code, the difference in served in window became −0.005 and in red patients −0.033. There were fewer chances to redirect: the commander redirected only 5 times (3 of the 4 red patients at those calls were served in time), too few to move the totals.</p>
+      <p class="note"><b>Holds:</b> MA reached cardiac-arrest and stroke calls 13.5 minutes earlier on average (p = 0.004), faster in 11 of 14 pairs. Pooled with round 3 (30 pairs), 10.6 minutes earlier, p = 0.0008.</p>
     </div>
   </div>
 </section>
 
 <section>
-  <h2><span class="no">05</span>四次对比：协商的作用（MA − MA-NoNeg）</h2>
-  <p class="muted">点是平均差值，横线是 95% 置信区间。横线不碰到 0 的竖线，才算显著（橙色）。</p>
+  <h2><span class="no">05</span>Four comparisons: the effect of negotiation (MA − MA-NoNeg)</h2>
+  <p class="muted">Dots are mean differences, lines are 95 % confidence intervals. A line that does not cross the zero line is significant (orange).</p>
   <div class="charts">
-    <figure><figcaption>及时送达率之差（越往右越好）</figcaption><svg id="f1" viewBox="0 0 360 230" role="img" aria-label="各轮 MA 减 MA-NoNeg 的及时送达率之差及置信区间"></svg><div class="tip" hidden></div></figure>
-    <figure><figcaption>心脏骤停、中风响应时间之差，分钟（越往左越好）</figcaption><svg id="f2" viewBox="0 0 360 230" role="img" aria-label="各轮 MA 减 MA-NoNeg 的危急呼救响应时间之差及置信区间"></svg><div class="tip" hidden></div></figure>
+    <figure><figcaption>Difference in share served in time (right is better)</figcaption><svg id="f1" viewBox="0 0 360 230" role="img" aria-label="MA minus MA-NoNeg difference in served-in-window share with confidence intervals per experiment"></svg><div class="tip" hidden></div></figure>
+    <figure><figcaption>Difference in cardiac arrest / stroke response, minutes (left is better)</figcaption><svg id="f2" viewBox="0 0 360 230" role="img" aria-label="MA minus MA-NoNeg difference in time-critical response time with confidence intervals per experiment"></svg><div class="tip" hidden></div></figure>
   </div>
   <div class="table-box">
     <table>
-      <thead><tr><th>MA − MA-NoNeg</th><th class="n">第 1 轮</th><th class="n">第 2 轮</th><th class="n">第 3 轮</th><th class="n">新 seed</th><th class="n">合并 30 对</th></tr></thead>
+      <thead><tr><th>MA − MA-NoNeg</th><th class="n">Round 1</th><th class="n">Round 2</th><th class="n">Round 3</th><th class="n">Unseen seeds</th><th class="n">Pooled, 30 pairs</th></tr></thead>
       <tbody>
-        <tr><td>及时送达率</td><td class="n">+0.080</td><td class="n">−0.012</td><td class="n hl">+0.042</td><td class="n">−0.005</td><td class="n">+0.019</td></tr>
-        <tr><td>红色伤员及时送达率</td><td class="n">0.000</td><td class="n">−0.029</td><td class="n hl">+0.098</td><td class="n">−0.033</td><td class="n">+0.033</td></tr>
-        <tr><td>危急呼救响应（分钟）</td><td class="n">+4.2</td><td class="n hl">−5.1</td><td class="n">−7.9</td><td class="n hl">−13.5</td><td class="n hl">−10.6</td></tr>
+        <tr><td>Served in window</td><td class="n">+0.080</td><td class="n">−0.012</td><td class="n hl">+0.042</td><td class="n">−0.005</td><td class="n">+0.019</td></tr>
+        <tr><td>Red patients in window</td><td class="n">0.000</td><td class="n">−0.029</td><td class="n hl">+0.098</td><td class="n">−0.033</td><td class="n">+0.033</td></tr>
+        <tr><td>Time-critical response (min)</td><td class="n">+4.2</td><td class="n hl">−5.1</td><td class="n">−7.9</td><td class="n hl">−13.5</td><td class="n hl">−10.6</td></tr>
       </tbody>
-      <caption>橙色 = 95% 置信区间不包含 0。“合并 30 对”= 第 3 轮的 seed 0–4 加新 seed 5–9，代码完全相同。</caption>
+      <caption>Orange = the 95 % confidence interval excludes 0. “Pooled” = round 3 seeds 0–4 plus unseen seeds 5–9, identical code.</caption>
     </table>
   </div>
 </section>
 
 <section>
-  <h2><span class="no">06</span>同一批事故上的变化</h2>
-  <p class="muted">只取三轮都跑过的 seed 0–2，事故完全相同。规则方法三轮的数字完全一样，证明是同一批事故。第 4 次（新 seed 验证）用的是 seed 5–9，是另一批事故，放在一起比没有意义，所以不在这两张图里；它的结果见上一节的图和表。</p>
-  <div class="legend"><span><i style="background:var(--ma)"></i>MA（有协商）</span><span><i style="background:var(--noneg)"></i>MA-NoNeg（无协商）</span></div>
+  <h2><span class="no">06</span>Change on the same incidents</h2>
+  <p class="muted">Only seeds 0–2, which all three rounds ran, so the incidents are identical. The rule baselines give exactly the same numbers in all three rounds, which confirms it. Experiment 4 used seeds 5–9, a different set of incidents, so it is not in these two charts; its results are in the section above.</p>
+  <div class="legend"><span><i style="background:var(--ma)"></i>MA (negotiation)</span><span><i style="background:var(--noneg)"></i>MA-NoNeg (no negotiation)</span></div>
   <div class="charts">
-    <figure><figcaption>及时送达率</figcaption><svg id="c1" viewBox="0 0 340 200" role="img" aria-label="及时送达率三轮变化"></svg><div class="tip" hidden></div></figure>
-    <figure><figcaption>红色重伤员及时送达率</figcaption><svg id="c2" viewBox="0 0 340 200" role="img" aria-label="红色重伤员及时送达率三轮变化"></svg><div class="tip" hidden></div></figure>
+    <figure><figcaption>Share served in time</figcaption><svg id="c1" viewBox="0 0 340 200" role="img" aria-label="Served-in-window share across three rounds"></svg><div class="tip" hidden></div></figure>
+    <figure><figcaption>Red patients served in time</figcaption><svg id="c2" viewBox="0 0 340 200" role="img" aria-label="Red patients served in window across three rounds"></svg><div class="tip" hidden></div></figure>
   </div>
 </section>
 
 <section>
-  <h2><span class="no">07</span>agent 和规则方法比</h2>
+  <h2><span class="no">07</span>Agents versus the rule baseline</h2>
   <div class="table-box">
     <table>
-      <thead><tr><th>MA − B1（合并 30 对）</th><th class="n">差值</th><th class="n">95% 区间</th><th class="n">p</th></tr></thead>
+      <thead><tr><th>MA − B1 (pooled, 30 pairs)</th><th class="n">Difference</th><th class="n">95 % CI</th><th class="n">p</th></tr></thead>
       <tbody>
-        <tr><td>对口医院比例</td><td class="n hl">+0.115</td><td class="n">[+0.081, +0.151]</td><td class="n">&lt; 0.001</td></tr>
-        <tr><td>及时送达率</td><td class="n">−0.017</td><td class="n">[−0.038, +0.005]</td><td class="n">0.17</td></tr>
-        <tr><td>危急呼救响应（分钟）</td><td class="n">−10.8</td><td class="n">[−26.6, +2.6]</td><td class="n">0.48</td></tr>
+        <tr><td>Specialty-matched hospital</td><td class="n hl">+0.115</td><td class="n">[+0.081, +0.151]</td><td class="n">&lt; 0.001</td></tr>
+        <tr><td>Served in window</td><td class="n">−0.017</td><td class="n">[−0.038, +0.005]</td><td class="n">0.17</td></tr>
+        <tr><td>Time-critical response (min)</td><td class="n">−10.8</td><td class="n">[−26.6, +2.6]</td><td class="n">0.48</td></tr>
       </tbody>
-      <caption>agent 系统送到对口专科医院的伤员明显更多，及时送达率和规则方法基本持平。</caption>
+      <caption>The agents send clearly more patients to a specialty-matched hospital, with about the same share served in time as the rule baseline.</caption>
     </table>
   </div>
 </section>
 
 <section>
-  <h2><span class="no">08</span>结论</h2>
+  <h2><span class="no">08</span>Conclusion</h2>
   <ul>
-    <li><b>协商有可衡量的改进，但集中在“救护车先给最危急的呼救”：</b>心脏骤停、中风平均早 10.6 分钟有车到，在没见过的数据上也成立。</li>
-    <li><b>“选对医院”这件事协商帮助不大：</b>多数红色伤员装车时已经没有来得及的对口医院，瓶颈是救护车。</li>
-    <li><b>agent 系统整体比规则方法更会选对口医院</b>（+0.115）。</li>
-    <li><b>方法上的收获：</b>先找原因再信结论；用“救没救到人”判断，而不是过程指标；调试用过的数据不能直接用来下结论。</li>
+    <li><b>Negotiation gives a measurable improvement, concentrated on giving scarce ambulances to the most urgent calls:</b> cardiac-arrest and stroke calls are reached 10.6 minutes earlier on average, and this holds on unseen data.</li>
+    <li><b>Negotiation does little for choosing the right hospital:</b> for most red patients no matched hospital is reachable in time by the moment they are loaded; the bottleneck is ambulances.</li>
+    <li><b>Overall, the agents pick specialty-matched hospitals much more often than the rule baseline</b> (+0.115).</li>
+    <li><b>Lessons about method:</b> find the cause before trusting a result; judge by outcomes (was the patient served) rather than process measures; do not draw conclusions from the data you tuned on.</li>
   </ul>
-  <p class="note">完整的设计、prompt 原文、每轮的分析过程见详细报告：<a href="https://claude.ai/artifact/UG1z6nfa8wnVQi612XxxEE">三轮协商实验对比</a>。</p>
+  <p class="note">The full design, prompt texts and the analysis of each round are in the detailed report (in Chinese): <a href="https://claude.ai/artifact/UG1z6nfa8wnVQi612XxxEE">三轮协商实验对比</a>.</p>
 </section>
 
-<footer>仓库：<code>docs/report/three_rounds.html</code>（详细报告）、<code>docs/experiment_log.md</code>（分析过程）、<code>docs/results.md</code> 和 <code>docs/results_new_seeds.md</code>（完整结果表）。</footer>
+<footer>Repository: <code>docs/report/three_rounds.html</code> (detailed report), <code>docs/experiment_log.md</code> (analysis), <code>docs/results.md</code> and <code>docs/results_new_seeds.md</code> (full result tables).</footer>
 </div>
+
 
 <script>
 (function () {
-  const rounds = ["第 1 轮", "第 2 轮", "第 3 轮"];
+  const rounds = ["Round 1", "Round 2", "Round 3"];
   const charts = {
     c1: { lo: 0.60, hi: 0.76, step: 0.04, ma: [0.706, 0.699, 0.740], nn: [0.626, 0.721, 0.712] },
     c2: { lo: 0.24, hi: 0.40, step: 0.04, ma: [0.297, 0.271, 0.389], nn: [0.297, 0.322, 0.327] }
@@ -314,7 +315,7 @@ footer { color: var(--ink-3); font-size: .85rem; border-top: 1px solid var(--rul
       c[k].forEach((v, i) => {
         svg.append(el("circle", { cx: x(i), cy: y(v), r: 4.5, fill: col, stroke: "var(--surface)", "stroke-width": 2 }));
         const hit = el("circle", { cx: x(i), cy: y(v), r: 12, fill: "transparent", tabindex: 0 });
-        const show = () => { tip.textContent = name + " · " + rounds[i] + "：" + v.toFixed(3); tip.hidden = false;
+        const show = () => { tip.textContent = name + " · " + rounds[i] + ": " + v.toFixed(3); tip.hidden = false;
           const b = svg.getBoundingClientRect(), s = b.width / W; tip.style.left = (14 + x(i) * s - 40) + "px"; tip.style.top = (34 + y(v) * s - 30) + "px"; };
         hit.addEventListener("mouseenter", show); hit.addEventListener("focus", show);
         hit.addEventListener("mouseleave", () => tip.hidden = true); hit.addEventListener("blur", () => tip.hidden = true);
@@ -331,14 +332,14 @@ footer { color: var(--ink-3); font-size: .85rem; border-top: 1px solid var(--rul
 
 <script>
 (function () {
-  const rows = ["第 1 轮", "第 2 轮", "第 3 轮", "新 seed", "合并 30 对"];
+  const rows = ["Round 1", "Round 2", "Round 3", "Unseen", "Pooled"];
   const data = {
     f1: { lo: -0.06, hi: 0.20, ticks: [-0.05, 0, 0.05, 0.10, 0.15, 0.20], fmt: v => (v > 0 ? "+" : "") + v.toFixed(3),
           v: [[0.080, -0.020, 0.189], [-0.012, -0.039, 0.016], [0.042, 0.007, 0.075], [-0.005, -0.025, 0.014], [0.019, -0.002, 0.040]] },
-    f2: { lo: -25, hi: 20, ticks: [-20, -10, 0, 10, 20], fmt: v => (v > 0 ? "+" : "") + v.toFixed(1) + " 分钟",
+    f2: { lo: -25, hi: 20, ticks: [-20, -10, 0, 10, 20], fmt: v => (v > 0 ? "+" : "") + v.toFixed(1) + " min",
           v: [[4.2, -10.2, 18.2], [-5.1, -10.9, -0.2], [-7.9, -15.7, 0.1], [-13.5, -21.3, -7.1], [-10.6, -16.4, -5.3]] }
   };
-  const W = 360, H = 230, L = 74, R = 14, T = 10, B = 28;
+  const W = 360, H = 230, L = 64, R = 14, T = 10, B = 28;
   const ns = "http://www.w3.org/2000/svg";
   const el = (n, a) => { const e = document.createElementNS(ns, n); for (const k in a) e.setAttribute(k, a[k]); return e; };
   for (const id in data) {
@@ -358,7 +359,7 @@ footer { color: var(--ink-3); font-size: .85rem; border-top: 1px solid var(--rul
       svg.append(el("line", { x1: x(lo), x2: x(hi), y1: y(i), y2: y(i), stroke: col, "stroke-width": 2, "stroke-linecap": "round" }));
       svg.append(el("circle", { cx: x(m), cy: y(i), r: 5, fill: col, stroke: "var(--surface)", "stroke-width": 2 }));
       const hit = el("rect", { x: 0, y: y(i) - rowH / 2, width: W, height: rowH, fill: "transparent", tabindex: 0 });
-      const show = () => { tip.textContent = rows[i] + "：" + d.fmt(m) + "，区间 [" + d.fmt(lo) + ", " + d.fmt(hi) + "]" + (sig ? "，显著" : "，不显著"); tip.hidden = false;
+      const show = () => { tip.textContent = rows[i] + ": " + d.fmt(m) + ", CI [" + d.fmt(lo) + ", " + d.fmt(hi) + "]" + (sig ? ", significant" : ", not significant"); tip.hidden = false;
         const s = svg.getBoundingClientRect().width / W; tip.style.left = (14 + L * s) + "px"; tip.style.top = (34 + (y(i) - 26) * s) + "px"; };
       hit.addEventListener("mouseenter", show); hit.addEventListener("focus", show);
       hit.addEventListener("mouseleave", () => tip.hidden = true); hit.addEventListener("blur", () => tip.hidden = true);
