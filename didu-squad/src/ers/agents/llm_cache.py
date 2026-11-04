@@ -26,7 +26,6 @@ class CachingModel(Model):
     def __init__(self, inner: Model, model_name: str, mode: str = "record"):
         self.inner, self.model_name, self.mode = inner, model_name, mode
         CACHE_DIR.mkdir(parents=True, exist_ok=True)
-        self.hits = self.misses = 0
 
     def _key(self, system_instructions, input, tools, output_schema) -> str:
         blob = json.dumps({
@@ -43,13 +42,11 @@ class CachingModel(Model):
         key = self._key(system_instructions, input, tools, output_schema)
         path: Path = CACHE_DIR / f"{key}.json"
         if self.mode != "live" and path.exists():
-            self.hits += 1
             data = json.loads(path.read_text())
             return ModelResponse(output=_ITEMS.validate_python(data["output"]),
                                  usage=Usage(**data.get("usage", {})), response_id=None)
         if self.mode == "replay":
             raise CacheMiss(key)
-        self.misses += 1
         resp = await self.inner.get_response(system_instructions, input, model_settings, tools, output_schema,
                                              handoffs, tracing, **kwargs)
         if self.mode == "record":

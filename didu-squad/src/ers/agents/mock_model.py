@@ -28,24 +28,46 @@ def _assess(x):
     return {"ranking": ranking, "critical": critical, "pre_alerts": alerts, "escalations": esc}
 
 
-def _dispatch_units(x):
+def _plan(x, pull: bool):
+    """Units in priority order. `pull` also moves reassignable ambulances (allowed only for starving incidents)."""
     used, out, short_total = set(), [], 0
     for inc in sorted(x["incidents"], key=lambda i: i["priority"]):
         short_total += inc["ambulances_short"]
         ambs = [c["unit_id"] for c in inc["ambulance_candidates"] if c["unit_id"] not in used
-                and (not c.get("reassignable") or c["current_incident_priority"] > inc["priority"])][: inc["ambulances_short"]]
-        teams = []
-        if inc["needs_team"]:
-            teams = [c["unit_id"] for c in inc["team_candidates"] if c["unit_id"] not in used][:1]
+                and (not c.get("reassignable") or (pull and (c.get("why_free") != "waiting_for_extrication"
+                                                             or (c.get("next_freed_in_min") or 99) > 15)))]
+        ambs = ambs[: inc["ambulances_short"]]
+        teams = [c["unit_id"] for c in inc["team_candidates"] if c["unit_id"] not in used][: inc["teams_short"]]
         used.update(ambs + teams)
         if ambs or teams:
             out.append({"incident_id": inc["id"], "ambulance_ids": ambs, "team_ids": teams, "reason": "priority order"})
+    return out, short_total
+
+
+def _dispatch_units(x):
+    # the dispatcher's own goal: keep units on their trips, so it never pulls an assigned ambulance
+    out, short_total = _plan(x, pull=False)
     short = [i for i in x["incidents"] if i["ambulances_short"] > 0]
     conflict = len(short) >= 2 and short_total > x["idle_ambulances"]
     return {"assignments": out, "conflict": conflict, "conflict_note": "more demand than idle ambulances" if conflict else ""}
 
 
-def _best_option(opts, red, room=None):
+def _canon(plan):
+    return {(a["incident_id"], frozenset(a["ambulance_ids"]), frozenset(a["team_ids"])) for a in plan}
+
+
+def _unit_review(x):
+    mine, _ = _plan(x, pull=True)
+    if _canon(mine) == _canon(x["dispatch_plan"]):
+        return {"verdict": "ACCEPT", "assignments": [], "reason_code": "OK", "rationale": "plan follows priorities"}
+    return {"verdict": "COUNTER", "assignments": mine, "reason_code": "HIGHER_PRIORITY", "rationale": "priority order"}
+
+
+def _unit_reply(x):
+    return {"verdict": "ACCEPT", "assignments": [], "reason_code": "OK", "rationale": "fine"}
+
+
+def _best_option(opts, red):
     ok = [o for o in opts if o["suitability"] != "cannot_take" and o.get("room_ok", True)
           and o.get("max_possible_ok", True)]
     if red:
@@ -138,7 +160,7 @@ def _pool_reply(x):
 def _ruling(x):
     out = {"unit_assignments": [], "transport_rulings": [], "pool_allocations": [], "rationale": "fixed objective"}
     if x["kind"] == "units":
-        out["unit_assignments"] = _dispatch_units(x)["assignments"]
+        out["unit_assignments"] = _plan(x, pull=True)[0]
     elif x["kind"] == "transport":
         for a in x["ambulances"]:
             opts = [o for o in a["options"] if o["max_possible_ok"]]
@@ -150,7 +172,8 @@ def _ruling(x):
     return out
 
 
-TASKS = {"assess": _assess, "dispatch_units": _dispatch_units, "transport_propose": _transport_propose,
+TASKS = {"assess": _assess, "dispatch_units": _dispatch_units, "unit_review": _unit_review, "unit_reply": _unit_reply,
+         "transport_propose": _transport_propose,
          "transport_reply": _transport_reply, "hospital_report": _hospital_report, "admission": _admission,
          "pool_plan": _pool_plan, "pool_reply": _pool_reply, "ruling": _ruling}
 

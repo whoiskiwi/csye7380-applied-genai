@@ -22,4 +22,17 @@ runs/mvp_v3/*
 !runs/mvp_v3_new_seeds/
 runs/mvp_v3_new_seeds/*
 !runs/mvp_v3_new_seeds/summary.csv
+!runs/round4/
+runs/round4/*
+!runs/round4/summary.csv
+!runs/*_losses.md
 * 2.*
+* 3.*
+# HTML reports and talk notes (local only, not part of the submission)
+docs/report/
+# LLM response cache (about 123 MB; replay needs it, kept locally)
+data/cache/
+# Chinese-language design documents and figure (local only)
+emergency_response_plan.docx
+docs/emergency_response_plan_v2.md
+docs/assets/workflow_zh.png

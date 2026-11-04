@@ -23,6 +23,10 @@ def compute_metrics(sim) -> dict:
     red_served = [p for p in reds if p in served]
     arrived = [p for p in transportable if p.t_arrived is not None]
     matched = [p for p in arrived if level(p) == 2]
+    # green patients are served at any hospital that can treat them, so the match share that matters is red + yellow
+    arrived_ry = [p for p in arrived if p.true_color != Color.GREEN]
+    # reds at triage (fixed denominator: yellow patients who deteriorate on scene are not added)
+    reds_initial = [p for p in reds if p.deteriorated_at is None]
 
     unserved_critical = 0
     for inc in incidents:
@@ -53,9 +57,11 @@ def compute_metrics(sim) -> dict:
         "served_rate": round(len(served) / max(1, len(transportable)), 4),
         "red_total": len(reds),
         "red_in_window_rate": round(len(red_served) / max(1, len(reds)), 4),
+        "red_initial_in_window_rate": round(sum(p in served for p in reds_initial) / max(1, len(reds_initial)), 4),
         "unserved_critical_incidents": unserved_critical,
         "not_transported": sum(p.t_arrived is None for p in transportable),
         "capability_match_rate": round(len(matched) / max(1, len(arrived)), 4),
+        "capability_match_rate_ry": round(sum(level(p) == 2 for p in arrived_ry) / max(1, len(arrived_ry)), 4),
         "response_time_mean": round(float(np.mean(response)), 2) if response else None,
         "response_time_p90": round(float(np.percentile(response, 90)), 2) if response else None,
         "red_call_to_hospital_mean": round(float(np.mean([p.t_arrived - sim.incidents[p.incident_id].t_call

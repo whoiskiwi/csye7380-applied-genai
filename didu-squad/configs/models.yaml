@@ -7,8 +7,8 @@ tiers:
   strong: {ollama: "qwen2.5:14b", openai: "gpt-4.1"}
   fast:   {ollama: "qwen2.5:3b", openai: "gpt-4.1-mini"}
 agents:                     # agent -> tier (or a model name to override)
-  IncidentAssessment: fast
-  Dispatch: fast
+  IncidentAssessment: strong  # round 4: it now negotiates unit plans with Dispatch
+  Dispatch: strong            # round 4: the 3b model mis-read option lists (e.g. sent walking wounded to the farthest hospital)
   HospitalCoordination: strong
   Hospital: fast
   ResourceAllocation: strong

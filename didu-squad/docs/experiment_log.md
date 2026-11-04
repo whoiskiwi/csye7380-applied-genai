@@ -3,13 +3,16 @@
 What each experiment run showed, what we found in the logs, and what we changed. Every number below
 comes from the run's own files (`summary.csv`, `events.jsonl`, `decisions.jsonl`, `snapshots.jsonl`);
 full tables: round 1 in [`results_round1.md`](results_round1.md), round 2 in
-[`results_round2.md`](results_round2.md), round 3 in [`results.md`](results.md).
+[`results_round2.md`](results_round2.md), round 3 in [`results.md`](results.md) and
+[`results_new_seeds.md`](results_new_seeds.md), round 4 (final) in [`results_round4.md`](results_round4.md).
+Rounds 1 and 2 mainly found and fixed problems in our code; rounds 3 and 4 are the ones to compare with the
+baselines.
 
 Setup common to all rounds: 3 scenarios (S1 freeway pile-up, S3 banquet food poisoning, S5 both
 at once), 4 methods (B0, B1, MA-NoNeg, MA) on the same generated instances, 6 ambulances, 3 rescue
-teams, 3 hospitals. Models: qwen2.5:14b for Hospital Coordination and the commander, qwen2.5:3b for
-the other agents, served by Ollama 0.6.8 on one Tesla V100 32 GB (Northeastern Explorer cluster),
-temperature 0, every response cached.
+teams, 3 hospitals. Models in rounds 1–3: qwen2.5:14b for Hospital Coordination and the commander,
+qwen2.5:3b for the other agents (round 4: see below), served by Ollama 0.6.8 on one Tesla V100 32 GB
+(Northeastern Explorer cluster), temperature 0, every response cached.
 
 ## Round 1 (`configs/exp_mvp.yaml`, seeds 0–2)
 
@@ -294,7 +297,101 @@ system was being changed. Cluster job 11449188. Full tables in
 3. **Against B1 (pooled):** capability match +0.115 [+0.081, +0.151], p < 0.001; served in window
    −0.017 [−0.038, +0.005], not significant.
 
-Final conclusion: the agents send clearly more patients to a specialty-matched hospital than the
+Conclusion after round 3: the agents send clearly more patients to a specialty-matched hospital than the
 rule baseline. Negotiation and arbitration between agents measurably shorten the response to the
 most urgent calls; we could not show a reliable gain in patients served in window. The bottleneck
 in these scenarios is ambulances, not hospital choice.
+
+## Changes for round 4
+
+Before changing anything we split every loss of rounds 3 and the unseen-seed check (120 runs) by cause,
+using `src/ers/eval/losses.py`. Of 1264 red patients, 31 % were served; 45 % could not have been saved even
+with an ambulance waiting when they could leave (first unit too late, or still being freed from the
+wreck), 19 % waited on scene for an ambulance, and only 5 % were lost to the hospital choice. Even a perfect
+hospital choice would have lifted MA-NoNeg from 0.739 to at most 0.764 served, still below B1 (0.772):
+negotiation over hospitals had almost nothing left to win. Three more findings:
+
+- **The 3b Dispatch wasted ambulance time.** For loads whose outcome cannot depend on the hospital (green
+  only; red with no matched hospital reachable in time) it proposed a farther hospital about three times in
+  four, with rationales such as "the nearest hospital (H1)" when H3 was listed first. That cost 53–189
+  one-way ambulance minutes per run; more yellow patients then turned red on scene (S3, 10 runs: B1 11,
+  MA 23, MA-NoNeg 25).
+- **The negotiation had concrete targets at the unit level.** Every trapped red patient that was lost had
+  an idle rescue team available when the first unit arrived (one team frees one patient at a time); 13–23
+  lost background red patients had an empty ambulance driving to a call without red patients at the time.
+- **30 pairs are too few for a two-point effect.** The paired difference in served share has SD 0.061, so
+  detecting +0.02 needs about 73 pairs; and seeds 0–9 had been looked at.
+
+Applied to MA and MA-NoNeg alike unless noted, so the ablation stays fair: both variants see the same
+information and have the same actions; only the review, counters and commander differ.
+
+| Change | Where |
+|---|---|
+| Unit plans may pull an empty ambulance to a *starving* incident (urgent, a critical patient could leave now or soon, no ambulance there or coming) from a less urgent one: surplus units, units waiting for an extrication that lasts more than 15 minutes, and (new) units still driving to a call without red patients or code E | `policies/ma.py` `_unit_task`, `_waiting_units` |
+| A second rescue team where two patients are trapped (two teams free two patients at once); B1 does the same | `policies/common.py` `teams_short`, `policies/b1_rules.py` |
+| Unit negotiation, MA only: when Dispatch's plan leaves an incident worse off than a less urgent one, Incident Assessment reviews it and may counter, Dispatch accepts or counters back, up to 3 rounds, then the commander rules on both plans. It replaces the commander-only redirect of round 3 | `policies/ma.py` `_negotiate_units`; prompts `incident_assessment` v3, `dispatch_units` v2, `resource_allocation` v6 |
+| Loads whose outcome cannot depend on the hospital go to the nearest hospital that can take them, decided in code without asking the agents (green only; red with no specialty-matched hospital reachable in the window even if it had room) | `policies/ma.py` `_outcome_neutral`, `_commit_nearest` |
+| Hospital reports keep the reserve the hospital chose instead of only going down until the next report | `policies/ma.py` `_refresh_reports` |
+| Doctors are assigned best fit (yellow patients to the doctor with the least spare capacity that fits, trauma and burn surgeons last). Found while testing: yellow patients on both trauma surgeons left a trauma center with free emergency doctors unable to take a red trauma patient. Environment change, all methods | `env/staff.py` `_doctor_for` |
+| Strong tier (now Incident Assessment, Dispatch, Hospital Coordination, commander): qwen3:30b-a3b-instruct-2507 (30B MoE, about 3B active per token, no thinking mode; its chat template works on Ollama 0.6.8, the default qwen3 templates do not). Hospital agents: qwen2.5:3b | `configs/models.yaml`, `configs/exp_round4.yaml` |
+| New metrics: red patients at triage served in window (fixed denominator), specialty match for red and yellow only; loss breakdown and hospital-choice ceiling | `eval/metrics.py`, `eval/losses.py` |
+| 24 never-seen seeds (10–33) run seed by seed; primary metrics and comparisons fixed in the config before the run; every seed complete when the job ends is analysed; 4 processes share one GPU; a short check run first stops the job if the agents fail | `configs/exp_round4.yaml`, `eval/run_experiments.py`, `hpc/run_mvp.sbatch` |
+
+## Round 4 (`configs/exp_round4.yaml`, seeds 10–29 without 27)
+
+Cluster job 11611317 on one V100, 8 hours. The check run (MA, S5, seed 99) made 125 model calls with no
+failure; across the experiment there were no model failures and no rule fallbacks. 251 of 288 runs
+finished; 19 seeds were complete (57 pairs), seeds 27, 30, 32 and 33 are left out as fixed beforehand. The job
+script then waited for the Ollama server instead of only the experiment processes and hit the time limit
+before merging; every run had been saved as it finished, so the merge and reports were made afterwards
+(`run_experiments --merge`) and the script was fixed. Full tables and the loss breakdown in
+[`results_round4.md`](results_round4.md).
+
+### Results
+
+| | MA − B1 | MA − MA-NoNeg |
+|---|---|---|
+| Red patients served in window | **+0.098** [+0.057, +0.141], p < 0.001 | +0.016 [−0.009, +0.041], p = 0.245 |
+| Critical incidents left unserved | **−1.03** [−1.42, −0.67], p < 0.001 | +0.04, p = 0.70 |
+| Mean response, all calls (min) | **−17.0** [−22.5, −12.0], p < 0.001 | +1.2, p = 0.089 |
+| Cardiac arrest / stroke response (min) | **−16.8** [−25.0, −9.5], p < 0.001 | +1.5, p = 0.40 |
+| All patients served in window | **−0.046** [−0.069, −0.023], p < 0.001 | +0.012 [−0.001, +0.025], p = 0.071 |
+| Sent to a specialty-matched hospital | **−0.101** [−0.124, −0.077], p < 0.001 | +0.004, p = 0.45 |
+
+Round 3 on seeds 0–9 (30 pairs), for comparison against its own B1: served −0.017 (n.s.), red patients
+−0.025 (n.s.), specialty match +0.115 (p < 0.001). The two rounds are not compared with each other
+directly: round 4 changed the environment and B1.
+
+### What the round-4 results say
+
+1. **The agents now beat the rule baseline on every critical outcome.** For the first time the agents
+   serve significantly more red patients than B1 and leave fewer critical incidents unserved, and
+   ambulances arrive about 17 minutes sooner. Most of it is background calls: red patients from background
+   calls served MA 131, MA-NoNeg 129, B1 78; lost before an ambulance could help MA 48, B1 110. The agents
+   rank all open calls together and give scarce ambulances to the most urgent ones. The second rescue team
+   helps every method: trapped red patients served B1 28, MA-NoNeg 27, MA 23 of 76 (round 3: 6 of 40 for
+   every method).
+2. **They serve fewer patients in total because of one hospital-choice error.** With the stronger model,
+   Dispatch follows its speed-first role and proposes the nearby H3 for yellow trauma patients, which is
+   the conflict the design wants. Hospital Coordination should then counter with the trauma center H1,
+   which had room, but accepted (its rationale called H3 a match). Yellow-led loads sent to a non-matched
+   hospital while a matched one had reported room: MA S1 47 of 108, S5 39 of 73 (MA-NoNeg S1 48 of 109,
+   S5 39 of 66). Patients lost to the hospital choice: MA 176, MA-NoNeg 178, B1 26 (of 1691 per method).
+   The role-rule check of Hospital Coordination catches a wrong counter or reject but not a wrong accept,
+   so its retry never fired; in rounds 1–3 the 3b Dispatch usually proposed H1 itself, which hid the gap.
+   Had every hospital choice been right, the share served would have been about 0.84 for the agents
+   (MA 0.836, MA-NoNeg 0.824) against 0.780 for B1. We did not change the code after the run.
+3. **Negotiation adds little on top of coordination.** MA − MA-NoNeg is small and not significant on the
+   primary metrics; it is positive in S3 (served +0.026, p = 0.008; red patients +0.054, p = 0.035) and
+   negative in S5 (red patients at triage −0.050, p = 0.038). The faster response to cardiac arrests that
+   MA had over MA-NoNeg in round 3 is gone because both variants are now fast. The unit negotiation fired
+   2.6 times per MA run; Incident Assessment countered in 134 of the 146 negotiations and Dispatch accepted
+   every counter. But Dispatch already pulls
+   ambulances and sends second teams on its own in both variants (redirects per run: MA 1.7, MA-NoNeg 1.5),
+   so there was little left to correct.
+
+Final conclusion: communication and coordination between the agents, mainly the joint ranking of all
+open incidents and the allocation of scarce ambulances and rescue teams, give large and significant gains
+over the rule baseline for critical patients. Multi-round negotiation on top of that adds little in these
+scenarios. The remaining loss against the baseline comes from one identified error, Hospital Coordination
+accepting a non-matched hospital, which the role-rule check should also catch.

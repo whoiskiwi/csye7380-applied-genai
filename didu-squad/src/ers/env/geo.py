@@ -19,7 +19,6 @@ class Geo:
         self.bridge: Point = tuple(cfg["bridge"])
         self.zone_grid = cfg["zone_grid"]
         self.congestion = cfg["congestion"][congestion]
-        self.congestion_name = congestion
         self.bridge_closed = bridge_closed
 
     def zone(self, p: Point) -> tuple[int, int]:

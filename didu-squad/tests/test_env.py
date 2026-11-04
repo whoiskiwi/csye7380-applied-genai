@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from ers.env.actions import AssignUnits, CommitTransport
-from ers.env.entities import Ambulance, Color, Incident, Patient, PatientStatus, RescueTeam, Vitals
+from ers.env.entities import Ambulance, Color, Incident, Patient, PatientStatus, RescueTeam
 from ers.env.geo import Geo
 from ers.env.simulator import Scenario, Simulation
 from ers.env.staff import HospitalBoard

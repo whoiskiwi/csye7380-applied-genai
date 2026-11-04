@@ -14,11 +14,13 @@ sys.path.insert(0, str(ROOT / "src"))
 
 import pandas as pd  # noqa: E402
 import plotly.graph_objects as go  # noqa: E402
+from plotly.subplots import make_subplots  # noqa: E402
 import streamlit as st  # noqa: E402
 
 from ers.config import assumptions, hospitals_cfg  # noqa: E402
 from ers.data.call_text import load as load_call_notes  # noqa: E402
 from ers.data.generate import build_scenario  # noqa: E402
+from ers.eval.stats import paired  # noqa: E402
 
 # ---------- palette (reference palette: status colours for triage, categorical slots for series) ----------
 SEVERITY = {"red": "#d03b3b", "yellow": "#fab219", "green": "#0ca30c", "black": "#52514e"}
@@ -29,6 +31,20 @@ UNIT_STATUS = ["idle", "en_route", "on_scene", "transporting", "handover", "work
 STATUS_COLOR = dict(zip(UNIT_STATUS, SERIES))
 AGENTS = ["IncidentAssessment", "Dispatch", "HospitalCoordination", "H1", "H2", "H3", "ResourceAllocation", "CAD"]
 GRID, AXIS, MUTED = "#e1e0d9", "#c3c2b7", "#898781"
+# experiments shown in the app (the reported results); earlier development runs stay on disk for the experiment log
+EXPERIMENTS = {"round4": "Round 4 (final, seeds 10–29)", "mvp_v3": "Round 3 (seeds 0–4)",
+               "mvp_v3_new_seeds": "Round 3 check (seeds 5–9)"}
+# the summary tab: each round's results pooled over its seeds, compared with the baselines on the same instances
+ROUNDS = {"Round 3": ["mvp_v3", "mvp_v3_new_seeds"], "Round 4": ["round4"]}
+ROUND_COLOR = {"Round 3": SERIES[5], "Round 4": SERIES[6]}     # green, violet: slots the four methods do not use
+SUMMARY_METRICS = [  # column, title, scale, sign (+1: higher is better), unit of the difference
+    ("served_rate", "Served in window (%)", 100, 1, "pts"),
+    ("red_in_window_rate", "Red patients served in window (%)", 100, 1, "pts"),
+    ("unserved_critical_incidents", "Critical incidents left unserved", 1, -1, "incidents"),
+    ("response_time_mean", "Mean response time (min)", 1, -1, "min"),
+    ("time_critical_response_mean", "Cardiac arrest / stroke response (min)", 1, -1, "min"),
+    ("capability_match_rate", "Sent to a specialty-matched hospital (%)", 100, 1, "pts"),
+]
 
 st.set_page_config(page_title="Emergency Response MAS", layout="wide")
 
@@ -37,11 +53,28 @@ st.set_page_config(page_title="Emergency Response MAS", layout="wide")
 @st.cache_data
 def list_runs() -> pd.DataFrame:
     rows = []
-    for m in sorted((ROOT / "runs").glob("*/*/manifest.json")):
-        d = json.loads(m.read_text())
-        rows.append({"experiment": m.parent.parent.name, "run_id": d["run_id"], "scenario": d["scenario"],
-                     "seed": d["seed"], "policy": d["policy"], "path": str(m.parent)})
+    for exp in EXPERIMENTS:
+        summary = ROOT / "runs" / exp / "summary.csv"
+        if not summary.exists():
+            continue
+        # only the runs that were analysed (a stopped job can leave runs of incomplete seeds)
+        done = set(pd.read_csv(summary)[["seed", "policy"]].itertuples(index=False, name=None))
+        for m in sorted((ROOT / "runs" / exp).glob("*/manifest.json")):
+            d = json.loads(m.read_text())
+            if (d["seed"], d["policy"]) in done:
+                rows.append({"experiment": exp, "run_id": d["run_id"], "scenario": d["scenario"], "seed": d["seed"],
+                             "policy": d["policy"], "path": str(m.parent)})
     return pd.DataFrame(rows)
+
+
+@st.cache_data
+def round_summaries() -> dict[str, pd.DataFrame]:
+    out = {}
+    for name, exps in ROUNDS.items():
+        files = [ROOT / "runs" / e / "summary.csv" for e in exps]
+        if all(f.exists() for f in files):
+            out[name] = pd.concat([pd.read_csv(f) for f in files], ignore_index=True)
+    return out
 
 
 @st.cache_data
@@ -114,9 +147,8 @@ st.sidebar.title("Emergency response MAS")
 if runs.empty:
     st.info("No runs yet. Run `PYTHONPATH=src uv run python -m ers.eval.run_experiments --config configs/exp_smoke.yaml`.")
     st.stop()
-exps = sorted(runs.experiment.unique())
-default_exp = next((e for e in ("mvp", "smoke") if e in exps and "MA" in set(runs[runs.experiment == e].policy)), exps[0])
-exp = st.sidebar.selectbox("Experiment", exps, index=exps.index(default_exp))
+exps = [e for e in EXPERIMENTS if e in set(runs.experiment)]
+exp = st.sidebar.selectbox("Experiment", exps, format_func=EXPERIMENTS.get)
 r = runs[runs.experiment == exp]
 scenario = st.sidebar.selectbox("Scenario", sorted(r.scenario.unique()))
 seed = st.sidebar.selectbox("Seed", sorted(r[r.scenario == scenario].seed.unique()))
@@ -131,12 +163,14 @@ if "t" not in st.session_state or st.session_state.get("run") != row.run_id:
     st.session_state.t, st.session_state.run, st.session_state.playing = 0, row.run_id, False
 if "_next_t" in st.session_state:              # set by the play loop before the slider is drawn
     st.session_state.t = st.session_state.pop("_next_t")
-c1, c2 = st.sidebar.columns(2)
-if c1.button("▶ Play" if not st.session_state.playing else "⏸ Pause", width="stretch"):
+if st.sidebar.button("▶ Play" if not st.session_state.playing else "⏸ Pause", width="stretch"):
     st.session_state.playing = not st.session_state.playing
-step = c2.selectbox("Step (min)", [1, 2, 5, 10], index=2, label_visibility="collapsed")
+step = st.sidebar.selectbox("Playback speed (simulated minutes per step)", [1, 2, 5, 10], index=2)
 t = st.sidebar.slider("Simulated minute", 0, t_max, key="t")
-st.sidebar.caption(f"Model: {manifest.get('model', {}).get('backend', 'rules')} · git {manifest.get('git')}")
+models = manifest.get("model", {}).get("models", {})
+st.sidebar.caption("Decided by code rules, no model" if not models else
+                   f"Models: {models.get('HospitalCoordination', '').removeprefix('ers-')} (deciding agents), "
+                   f"{models.get('Hospital', '').removeprefix('ers-')} (hospital agents)")
 snap = next((s for s in snaps if s["t"] == t), snaps[min(t, len(snaps) - 1)])
 
 st.title(f"{metrics['scenario']} — {policy}")
@@ -150,8 +184,9 @@ cols[4].metric("Served in window", k["served"])
 cols[5].metric("Escalated conflicts", k["conflicts"])
 cols[6].metric("CAD-blocked actions", k["rejected"])
 
-tab_map, tab_agents, tab_neg, tab_kpi, tab_cmp = st.tabs(
-    ["Map & resources", "Agent activity", "Allocation & negotiation", "Performance", "Method comparison"])
+tab_map, tab_agents, tab_neg, tab_kpi, tab_cmp, tab_sum = st.tabs(
+    ["Map & resources", "Agent activity", "Allocation & negotiation", "Performance", "Method comparison",
+     "Baseline vs rounds 3 & 4"])
 
 # ---------- map & resources ----------
 with tab_map:
@@ -356,6 +391,67 @@ with tab_cmp:
         fc.update_layout(barmode="group", bargap=0.25, bargroupgap=0.08)
         st.plotly_chart(fig_style(fc, 420), width="stretch")
         st.dataframe(g.pivot(index="scenario", columns="policy", values="mean").round(3), width="stretch")
+
+# ---------- summary: baselines, round 3 and round 4 ----------
+with tab_sum:
+    data = round_summaries()
+    if len(data) < len(ROUNDS):
+        st.info("Needs the summaries of round 3 (runs/mvp_v3, runs/mvp_v3_new_seeds) and round 4 (runs/round4).")
+    else:
+        pairs = {name: int((d.policy == "MA").sum()) for name, d in data.items()}
+        st.caption(f"Round 3: {pairs['Round 3']} paired instances (seeds 0–9); round 4: {pairs['Round 4']} (seeds 10–29). "
+                   "Every method runs on the same instances within a round. Round 4 also changed the environment and "
+                   "B1 (two rescue teams for two trapped patients), so compare each round with its own baseline.")
+        titles = [t for _, t, *_ in SUMMARY_METRICS]
+
+        st.subheader("Average per run: baselines and agents in each round")
+        fm = make_subplots(rows=2, cols=3, subplot_titles=titles, horizontal_spacing=0.07, vertical_spacing=0.2)
+        for k, (col, title, scale, sign, unit) in enumerate(SUMMARY_METRICS):
+            for p in POLICY_ORDER:
+                vals = [d[d.policy == p][col].dropna() * scale for d in data.values()]
+                fm.add_trace(go.Bar(
+                    x=list(data), y=[v.mean() for v in vals], name=p, legendgroup=p, showlegend=k == 0,
+                    marker=dict(color=POLICY_COLOR[p], cornerradius=3),
+                    error_y=dict(type="data", array=[1.96 * v.std() / max(1, len(v)) ** 0.5 for v in vals],
+                                 color=MUTED, thickness=1, width=3),
+                    hovertemplate=f"{p} · %{{x}}: %{{y:.1f}}<extra>{title}</extra>"), row=k // 3 + 1, col=k % 3 + 1)
+        fm.update_layout(barmode="group", bargap=0.22, bargroupgap=0.06)
+        fig_style(fm, 640).update_layout(legend=dict(y=1.1), margin=dict(t=80))      # legend above the subplot titles
+        st.plotly_chart(fm, width="stretch")
+        st.caption("Bars are means over all runs of the round; whiskers are 95 % confidence intervals of the mean. "
+                   "B0 and B1 are the rule baselines; MA-NoNeg is the same agents without negotiation.")
+
+        st.subheader("MA compared with the rule baseline B1 (paired differences)")
+        fd = make_subplots(rows=2, cols=3, subplot_titles=titles, horizontal_spacing=0.07, vertical_spacing=0.28)
+        table = []
+        for name, d in data.items():
+            pr = paired(d, "MA", "B1").set_index("metric")
+            for k, (col, title, scale, sign, unit) in enumerate(SUMMARY_METRICS):
+                r = pr.loc[col]
+                dv = sign * scale * r.diff_mean
+                lo, hi = sorted((sign * scale * r.ci95_low, sign * scale * r.ci95_high))
+                sig, c = r.wilcoxon_p < 0.05, ROUND_COLOR[name]
+                fd.add_trace(go.Scatter(
+                    x=[dv], y=[name], mode="markers", name=name, legendgroup=name, showlegend=k == 0,
+                    error_x=dict(type="data", symmetric=False, array=[hi - dv], arrayminus=[dv - lo], color=c,
+                                 thickness=2, width=0),
+                    marker=dict(size=11, color=c if sig else "rgba(0,0,0,0)", line=dict(color=c, width=2)),
+                    hovertemplate=(f"{name}: {dv:+.1f} {unit} [{lo:+.1f}, {hi:+.1f}], "
+                                   f"p = {r.wilcoxon_p:.3g}<extra>{title}</extra>")), row=k // 3 + 1, col=k % 3 + 1)
+                table.append({"metric": title, "round": name, "MA": round(scale * r["MA_mean"], 1),
+                              "B1": round(scale * r["B1_mean"], 1), "MA − B1": round(scale * r.diff_mean, 1),
+                              "95% CI": f"[{scale * r.ci95_low:+.1f}, {scale * r.ci95_high:+.1f}]",
+                              "p": "< 0.001" if r.wilcoxon_p < 0.001 else f"{r.wilcoxon_p:.3f}",
+                              "significant": "yes" if sig else "no"})
+        for k in range(len(SUMMARY_METRICS)):
+            fd.add_vline(x=0, line_color=AXIS, line_width=1.5, row=k // 3 + 1, col=k % 3 + 1)
+        fd.update_yaxes(autorange="reversed")
+        fig_style(fd, 490).update_layout(legend=dict(y=1.14), margin=dict(t=80))
+        st.plotly_chart(fd, width="stretch")
+        st.caption("Right of 0 = better than B1 for every metric (time and incident differences are flipped so that "
+                   "fewer is to the right). Lines are 95 % bootstrap confidence intervals over the paired instances; "
+                   "a filled dot means p < 0.05 (Wilcoxon signed-rank test).")
+        st.dataframe(pd.DataFrame(table), hide_index=True, width="stretch")
 
 if st.session_state.playing:
     time.sleep(0.6)

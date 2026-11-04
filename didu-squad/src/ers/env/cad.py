@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 
 from ers.env.actions import (Action, AllocatePoolStaff, AssignUnits, CommitTransport, ReassignUnit, SetDiversion,
                              SetPriority, action_to_dict)
-from ers.env.entities import Color, PatientStatus, UnitStatus
+from ers.env.entities import PatientStatus, UnitStatus
 
 if TYPE_CHECKING:
     from ers.env.simulator import Simulation
@@ -25,7 +25,6 @@ class Result:
 class CAD:
     def __init__(self, sim: "Simulation"):
         self.sim = sim
-        self.violations = 0
 
     def apply(self, a: Action) -> Result:
         handler = {
@@ -37,8 +36,6 @@ class CAD:
             SetPriority: self._priority,
         }[type(a)]
         res = handler(a)
-        if not res.ok:
-            self.violations += 1
         self.sim.log("action", ok=res.ok, reason=res.reason, **action_to_dict(a))
         return res
 

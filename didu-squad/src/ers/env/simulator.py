@@ -89,21 +89,12 @@ class Simulation:
         return all(p.status not in (PatientStatus.WAITING, PatientStatus.TRAPPED, PatientStatus.EXTRICATING,
                                     PatientStatus.READY) for p in inc.patients)
 
-    def remaining_patients(self, inc: Incident) -> list[Patient]:
-        """Patients still to be transported (black excluded once triaged)."""
-        return [p for p in inc.patients if p.status in (PatientStatus.WAITING, PatientStatus.TRAPPED,
-                                                         PatientStatus.EXTRICATING, PatientStatus.READY)]
-
     def units_at(self, inc: Incident) -> tuple[list[Ambulance], list[RescueTeam]]:
         ambs = [u for u in self.ambulances.values() if u.incident_id == inc.id
                 and u.status in (UnitStatus.EN_ROUTE, UnitStatus.ON_SCENE)]
         teams = [u for u in self.teams.values() if u.incident_id == inc.id
                  and u.status in (UnitStatus.EN_ROUTE, UnitStatus.ON_SCENE, UnitStatus.WORKING)]
         return ambs, teams
-
-    def visible_color(self, p: Patient) -> Color:
-        """What a decision maker can know: the reported colour until the scene is triaged."""
-        return p.true_color if self.incidents[p.incident_id].triaged else p.reported_color
 
     def idle_ambulances(self) -> list[Ambulance]:
         return [u for u in self.ambulances.values() if u.status == UnitStatus.IDLE]

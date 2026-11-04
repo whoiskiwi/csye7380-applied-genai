@@ -59,15 +59,19 @@ class HospitalBoard:
         return sum(s.spare(t) for s in self.members(hid, "nurse"))
 
     def _doctor_for(self, hid: str, p: Patient, color: Color, t: int) -> Staff | None:
+        """The doctor who takes this patient. Red: the first listed skill for the category (the most specific one).
+        Yellow: best fit, i.e. the doctor with the least spare capacity that still fits, trauma and burn surgeons
+        last, so that whole doctors stay free for red patients."""
         need = self.doctor_load[color.value]
         if need == 0:
             return None
-        skills = set(self.red_skills[p.category]) if color == Color.RED else YELLOW_DOCTOR_SKILLS
-        best = None
-        for s in self.members(hid, "doctor"):
-            if s.skill in skills and s.spare(t) >= need - 1e-9 and (best is None or s.spare(t) > best.spare(t)):
-                best = s
-        return best
+        fits = [s for s in self.members(hid, "doctor") if s.spare(t) >= need - 1e-9]
+        if color == Color.RED:
+            order = self.red_skills[p.category]
+            fits = [s for s in fits if s.skill in order]
+            return min(fits, key=lambda s: (order.index(s.skill), -s.spare(t)), default=None)
+        fits = [s for s in fits if s.skill in YELLOW_DOCTOR_SKILLS]
+        return min(fits, key=lambda s: (s.spare(t), s.skill in ("trauma", "burn")), default=None)
 
     def can_admit(self, hid: str, p: Patient, color: Color, t: int) -> tuple[bool, str]:
         h = self.hospitals[hid]

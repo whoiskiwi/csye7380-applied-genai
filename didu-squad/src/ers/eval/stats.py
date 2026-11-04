@@ -12,8 +12,9 @@ import pandas as pd
 from scipy.stats import wilcoxon
 
 METRICS = [  # (column, higher_is_better)
-    ("served_rate", True), ("red_in_window_rate", True), ("unserved_critical_incidents", False),
-    ("capability_match_rate", True), ("response_time_mean", False), ("time_critical_response_mean", False),
+    ("served_rate", True), ("red_in_window_rate", True), ("red_initial_in_window_rate", True),
+    ("unserved_critical_incidents", False), ("capability_match_rate", True), ("capability_match_rate_ry", True),
+    ("response_time_mean", False), ("time_critical_response_mean", False),
     ("ambulance_utilisation", None),
 ]
 
@@ -33,6 +34,8 @@ def paired(df: pd.DataFrame, a: str, b: str, by_scenario: bool = False) -> pd.Da
         B = g[g.policy == b].set_index(keys)
         common = A.index.intersection(B.index)
         for col, better in METRICS:
+            if col not in g:                  # summaries of earlier rounds lack metrics added later
+                continue
             x, y = A.loc[common, col].astype(float), B.loc[common, col].astype(float)
             ok = x.notna() & y.notna()
             d = (x[ok] - y[ok]).to_numpy()

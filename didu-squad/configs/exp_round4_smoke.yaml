@@ -1,0 +1,7 @@
+# Check run at the start of the round-4 cluster job: one MA run on a seed that is not analysed. The job stops if
+# the agents fail (fallback rate above 5 %) instead of spending hours on a broken setup.
+name: round4_smoke
+scenarios: [s5]
+seeds: [99]
+policies: [MA]
+max_fallback_rate: 0.05

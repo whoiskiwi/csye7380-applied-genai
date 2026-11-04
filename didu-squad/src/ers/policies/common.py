@@ -5,7 +5,7 @@ import math
 
 from ers.config import assumptions
 
-from ers.env.entities import COLOR_RANK, Ambulance, Color, Incident, Patient, PatientStatus, RescueTeam, UnitStatus
+from ers.env.entities import COLOR_RANK, Color, Incident, Patient, PatientStatus
 
 CODE_RANK = {"E": 0, "D": 1, "C": 2, "B": 3, "A": 4, "OMEGA": 5}
 
@@ -42,6 +42,19 @@ def needs_team(sim, inc: Incident) -> bool:
     if not inc.triaged:
         return True
     return any(p.status == PatientStatus.TRAPPED for p in inc.patients)
+
+
+def teams_short(sim, inc: Incident) -> int:
+    """Rescue teams an incident still needs: one before triage, then one per patient still to free, at most two
+    (two teams free two trapped patients at the same time)."""
+    if not inc.needs_rescue:
+        return 0
+    _, teams = sim.units_at(inc)
+    if not inc.triaged:
+        need = 1
+    else:
+        need = min(2, sum(p.status in (PatientStatus.TRAPPED, PatientStatus.EXTRICATING) for p in inc.patients))
+    return max(0, need - len(teams))
 
 
 def nearest(sim, units: list, target) -> list:

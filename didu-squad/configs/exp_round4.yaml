@@ -1,0 +1,27 @@
+# Round 4 (see docs/experiment_log.md). Changes after the round-3 analysis, applied to MA and MA-NoNeg alike:
+# (1) negotiation also covers units: Dispatch may pull an empty ambulance from a less urgent incident to a starving
+#     one and send a second rescue team where two patients are trapped; in MA, Incident Assessment reviews the plan
+#     and may counter (up to 3 rounds, then the commander); MA-NoNeg executes Dispatch's plan as proposed;
+# (2) loads whose outcome cannot depend on the hospital (green only; red with no matched hospital reachable in the
+#     window) go to the nearest hospital in code; hospital reports keep their reserve instead of only going down;
+#     the strong tier (now also Dispatch and Incident Assessment) uses qwen3:30b-a3b-instruct-2507 instead of
+#     qwen2.5:14b; doctors are assigned best-fit; B1 also sends two rescue teams.
+#
+# Fixed before running (do not change after seeing results):
+#   seeds 10-33 were never run or looked at; seeds are run in order and every seed complete when the job ends is
+#   analysed, incomplete seeds are left out.
+#   primary metrics: served_rate, red_in_window_rate, time_critical_response_mean
+#   primary comparisons: MA - MA-NoNeg (negotiation), MA - B1 (agents vs rules); paired by (scenario, seed),
+#   95 % bootstrap CI and Wilcoxon signed-rank p (src/ers/eval/stats.py).
+name: round4
+scenarios: [s1, s3, s5]
+seeds: [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33]
+policies: [B0, B1, MA-NoNeg, MA]
+# cluster job (hpc/run_mvp.sbatch): processes sharing one Ollama server, and a short check run first
+parallel: 4
+smoke: configs/exp_round4_smoke.yaml
+# models (Ollama 0.6.8 on the courses-gpu V100): IncidentAssessment, Dispatch, HospitalCoordination and the commander
+# use the strong tier, the hospital agents the fast one (configs/models.yaml). qwen3 MoE instruct-2507: 30B weights,
+# about 3B active per token (faster than qwen2.5:14b), no thinking mode; its chat template works on Ollama 0.6.8.
+model_fast: qwen2.5:3b
+model_strong: qwen3:30b-a3b-instruct-2507-q4_K_M

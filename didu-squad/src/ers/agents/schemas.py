@@ -9,13 +9,6 @@ from ers.messaging.schema import ReasonCode
 
 
 # ---------- Incident Assessment Agent ----------
-class IncidentPriority(BaseModel):
-    incident_id: str
-    priority: int                       # 1 = most urgent
-    urgency: Literal["critical", "high", "medium", "low"]
-    reason: str
-
-
 class PreAlert(BaseModel):
     incident_id: str
     expected_red: int
@@ -47,6 +40,22 @@ class DispatchUnitsOutput(BaseModel):
     assignments: list[UnitAssignment]
     conflict: bool                      # True if two incidents need the same scarce unit
     conflict_note: str
+
+
+class UnitReviewOutput(BaseModel):
+    """Incident Assessment's review of Dispatch's unit plan."""
+    verdict: Literal["ACCEPT", "COUNTER"]
+    assignments: list[UnitAssignment]   # the full alternative plan for COUNTER; empty for ACCEPT
+    reason_code: ReasonCode
+    rationale: str
+
+
+class UnitReplyOutput(BaseModel):
+    """Dispatch's answer to a counter-proposal from Incident Assessment."""
+    verdict: Literal["ACCEPT", "COUNTER"]
+    assignments: list[UnitAssignment]   # your revised plan for COUNTER; empty for ACCEPT
+    reason_code: ReasonCode
+    rationale: str
 
 
 class TransportProposal(BaseModel):

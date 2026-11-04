@@ -1,73 +1,114 @@
-# 在 Explorer 集群上跑实验
+# Running the experiments on the Explorer cluster
 
-本地 Mac 跑本地模型太慢、会卡，所以把实验放到学校 Explorer 集群的 GPU 上跑。代码不用改：作业脚本会在 GPU 节点上启动 Ollama（Research Computing 推荐用 Apptainer 容器），再跑实验。
+Local models are too slow on a laptop, so the experiments run on a GPU of the Northeastern Explorer
+cluster. The code is unchanged: the job script starts Ollama on the GPU node (in an Apptainer container,
+as Research Computing recommends) and then runs the experiment.
 
-课程 GPU 分区 `courses-gpu` 的限制：每个作业最长 8 小时，同时只能有 1 个作业，内存 12 GB。
+Limits of the course GPU partition `courses-gpu`: at most 8 hours per job, one job at a time, 12 GB of
+memory.
 
-作业脚本指定要 V100（32 GB 显存，`--gres=gpu:v100-sxm2:1`）。这个分区还有 12 GB 显存的 P100，放不下 14b 和 3b 两个模型，Ollama 会在每次调用时来回卸载、加载模型，慢到可能超过 8 小时。V100 只有两台机器（d1004、d1011），被占用时作业会排队等待；`sinfo -p courses-gpu -o '%N %G %t'` 可以看哪台空闲。
+The job script asks for a V100 (32 GB of GPU memory, `--gres=gpu:v100-sxm2:1`). The partition also has
+12 GB P100s; they cannot hold the strong and the fast model at once, so Ollama would unload and reload a
+model on every call, slow enough to exceed 8 hours. There are only two V100 nodes (d1004, d1011); when
+both are busy the job waits in the queue. `sinfo -p courses-gpu -o '%N %G %t'` shows which one is free.
 
-## 第 0 步：登录
+## Step 0: log in
 
-终端里执行（`<用户名>` 是你的 Northeastern 用户名）：
+`<user>` is your Northeastern user name:
 
 ```bash
-ssh <用户名>@login.explorer.northeastern.edu
-groups                      # 确认课程组已经在列表里；没有的话退出重新登录
-ls /courses                 # 找到本课程的文件夹名，例如 CSYE7380.xxxxx
+ssh <user>@login.explorer.northeastern.edu
+groups                      # the course group should be listed; if not, log out and in again
+ls /courses                 # find the course folder name, e.g. CSYE7380.xxxxx
 ```
 
-## 第 1 步：把项目传上去（在你的 Mac 上执行）
+## Step 1: upload the project (on your Mac)
 
-macOS 自带的 rsync（openrsync）和集群不兼容，所以用 tar 打包后经 ssh 传过去：
+The rsync that ships with macOS (openrsync) does not work with the cluster, so pack the project with tar
+and send it over ssh:
 
 ```bash
 cd ~/Desktop/csye7380-applied-genai
 COPYFILE_DISABLE=1 tar --no-xattrs -czf - --exclude .venv --exclude runs --exclude '__pycache__' didu-squad \
-  | ssh <用户名>@login.explorer.northeastern.edu "tar xzf - -C /courses/<课程文件夹>/students/<用户名>/"
+  | ssh <user>@login.explorer.northeastern.edu "tar xzf - -C /courses/<course folder>/students/<user>/"
 ```
 
-如果 `/courses/...` 路径不存在，就先传到家目录：把 `-C` 后面的路径换成 `~/`。
+If the `/courses/...` path does not exist, upload to your home directory instead (`-C ~/`).
 
-`data/cache/llm/` 里是本地已经跑过的模型回答，一起传上去；集群上用同一个模型时可以直接复用。
+`data/cache/llm/` holds the model answers recorded so far; upload it too, so that answers already
+recorded for the same model are reused.
 
-## 第 2 步：一次性安装（在集群登录节点执行）
+## Step 2: one-time setup (on the cluster login node)
 
 ```bash
-cd /courses/<课程文件夹>/students/<用户名>/didu-squad    # 或 ~/didu-squad
+cd /courses/<course folder>/students/<user>/didu-squad    # or ~/didu-squad
 bash hpc/setup.sh
 ```
 
-它会安装 uv、建立 Python 环境、下载 Ollama 容器和两个模型（都放在 `/scratch/<用户名>/ers/`），最后跑一遍测试。
+It installs uv, creates the Python environment, downloads the Ollama container and the models (all under
+`/scratch/<user>/ers/`), and finally runs the tests.
 
-Ollama 固定用 0.6.8 版：更新的版本要求 NVIDIA 驱动 550 以上，而 `courses-gpu` 节点的驱动是 545，新版会悄悄退回 CPU 运行（一次回答要 5 分钟以上）。作业开始时会检查 Ollama 是否用上了 GPU，并让每个模型先答一句话计时，不正常就直接报错退出。
+Ollama is pinned to version 0.6.8: newer versions need NVIDIA driver 550 or later, the `courses-gpu`
+nodes have driver 545, and a newer Ollama silently falls back to the CPU (over 5 minutes per answer). At
+the start of a job the script checks that Ollama uses the GPU and times one short answer per model; if
+anything is wrong, the job stops with an error.
 
-模型必须在登录节点下载：GPU 计算节点不能上网，作业里只读取已经下载好的模型，缺模型时会直接报错退出。
+Models must be downloaded on the login node: GPU compute nodes have no internet access, so the job only
+reads models that are already downloaded and stops with an error if one is missing.
 
-## 第 3 步：提交实验
+## Step 3: submit the experiment
 
 ```bash
-sbatch hpc/run_mvp.sbatch                     # 主实验：3 个场景 × 3 个种子 × 4 种方法
-squeue -u $USER                               # 看作业状态（PD 排队，R 运行中）
-tail -f hpc/logs/ers-mvp-<作业号>.out          # 看进度
+sbatch hpc/run_mvp.sbatch configs/exp_round4.yaml   # final experiment (round 4)
+squeue -u $USER                                     # job state (PD pending, R running)
+tail -f hpc/logs/ers-mvp-<job id>.out               # progress
 ```
 
-想先试一下流程是否通，可以先跑几秒钟就结束的 mock 版：`sbatch hpc/run_mvp.sbatch configs/exp_smoke.yaml`。
+To check the pipeline first, run the mock version, which finishes in seconds:
+`sbatch hpc/run_mvp.sbatch configs/exp_smoke.yaml`.
 
-模型默认分两档：贵档 qwen2.5:14b（医院协调、总指挥），便宜档 qwen2.5:3b（其余 agent），都是免费开源模型。想换模型可以这样提交：`ERS_MODEL_STRONG=qwen2.5:7b sbatch --export=ALL hpc/run_mvp.sbatch`。
+Models come in two tiers, both free open-source models. When the experiment config sets `model_fast` /
+`model_strong`, those are used; otherwise a model can be swapped for one job, e.g.
+`ERS_MODEL_STRONG=qwen2.5:7b sbatch --export=ALL hpc/run_mvp.sbatch`.
 
-## 第 4 步：把结果拿回本地（在你的 Mac 上执行）
+### Final experiment (round 4)
+
+```bash
+# one-time, on the login node: download the strong model (18.6 GB). The login node kills long processes,
+# so the loop restarts the download, which resumes where it stopped
+until uv run --no-sync python hpc/pull_models.py --dest /scratch/$USER/ers/ollama_models qwen3:30b-a3b-instruct-2507-q4_K_M; do sleep 3; done
+sbatch hpc/run_mvp.sbatch configs/exp_round4.yaml
+```
+
+- `model_strong: qwen3:30b-a3b-instruct-2507-q4_K_M` in the config is used by Incident Assessment,
+  Dispatch, Hospital Coordination and the commander, `model_fast: qwen2.5:3b` by the three hospitals.
+  This model's chat template runs on Ollama 0.6.8; the default `qwen3:14b` and `qwen3:30b` templates need
+  a newer Ollama.
+- `parallel: 4`: four processes share one Ollama server, each takes every fourth seed; logs in
+  `hpc/logs/round4-part<k>-<job id>.log`.
+- `smoke:` runs one MA run (S5, seed 99) before the experiment and stops the job if the fallback rate is
+  above 5 %, instead of wasting 8 hours.
+- Seeds run in order and every run is saved when it finishes. Seeds not complete when the 8 hours end
+  are left out of the analysis. At the end the job merges the parts and writes `runs/round4_results.md`
+  and `runs/round4_losses.md`. If the job is stopped early, merge by hand on the login node with
+  `PYTHONPATH=src uv run --no-sync python -m ers.eval.run_experiments --config configs/exp_round4.yaml --merge`;
+  submitting the same command again skips finished runs and continues.
+
+## Step 4: fetch the results (on your Mac)
 
 ```bash
 cd ~/Desktop/csye7380-applied-genai/didu-squad
-ssh <用户名>@login.explorer.northeastern.edu \
-  "cd /courses/<课程文件夹>/students/<用户名>/didu-squad && tar czf - runs data/cache/llm" | tar xzf -
-PYTHONPATH=src uv run --no-sync streamlit run app/streamlit_app.py     # 本地回放
+ssh <user>@login.explorer.northeastern.edu \
+  "cd /courses/<course folder>/students/<user>/didu-squad && tar czf - runs data/cache/llm" | tar xzf -
+PYTHONPATH=src uv run --no-sync streamlit run app/streamlit_app.py     # local replay
 ```
 
-结果报告在 `runs/mvp_results.md`。
+The result reports are in `runs/<experiment>_results.md` (round 4 also has `runs/round4_losses.md`).
 
-## 注意
+## Notes
 
-- `/scratch` 每 28 天清空，只放模型和容器；结果在项目文件夹里，不会被清。
-- 集群维护公告在 Research Computing 的 Status Updates 页面，作业异常时先看那里。
-- 作业日志里有 `nvidia-smi` 的输出，可以看到分到的是哪种 GPU。
+- `/scratch` is purged every 28 days, so it only holds the models and the container; results stay in the
+  project folder.
+- Cluster maintenance notices are on the Research Computing Status Updates page; check there first when
+  a job behaves oddly.
+- The job log contains the `nvidia-smi` output, showing which GPU the job got.

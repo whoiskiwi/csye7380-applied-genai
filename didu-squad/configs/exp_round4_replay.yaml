@@ -1,0 +1,12 @@
+# Round 4 rebuilt from the LLM cache, with no model calls (about a minute on a laptop). The cache is keyed by the
+# model names the cluster job used, so run with:
+#   ERS_MODEL_STRONG=ers-qwen3-30b-a3b-instruct-2507-q4_k_m ERS_MODEL_FAST=ers-qwen2.5-3b \
+#     uv run --no-sync python -m ers.eval.run_experiments --config configs/exp_round4_replay.yaml
+# Seeds: the 19 seeds analysed in round 4 (see configs/exp_round4.yaml).
+name: round4_replay
+scenarios: [s1, s3, s5]
+seeds: [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 28, 29]
+policies: [B0, B1, MA-NoNeg, MA]
+options:
+  MA: {backend: ollama, cache_mode: replay}
+  MA-NoNeg: {backend: ollama, cache_mode: replay}

@@ -2,6 +2,11 @@
 
 Usage:
     uv run python -m ers.eval.run_experiments --config configs/exp_baselines.yaml
+    # several processes sharing one model server: each takes every n-th seed and writes summary_<k>.csv
+    uv run python -m ers.eval.run_experiments --config configs/exp_round4.yaml --part 0 --parts 4 --resume
+    uv run python -m ers.eval.run_experiments --config configs/exp_round4.yaml --merge
+Runs go seed by seed (every scenario and policy of a seed before the next seed), so a run that is stopped early
+still leaves complete seeds; --merge keeps only seeds that have every scenario, policy and ambulance count.
 """
 from __future__ import annotations
 
@@ -80,25 +85,60 @@ def run_one(scenario: str, seed: int, policy: str, out_root: Path, options: dict
     return m
 
 
+def merge(cfg: dict, out_root: Path) -> pd.DataFrame:
+    """Combine the per-process summaries and keep only complete seeds."""
+    parts = sorted(out_root.glob("summary_*.csv"))
+    if not parts:
+        raise SystemExit(f"no summary_*.csv in {out_root}")
+    df = pd.concat([pd.read_csv(p) for p in parts], ignore_index=True)
+    df["n_ambulances"] = df["n_ambulances"].astype("float")
+    keys = ["scenario", "seed", "policy", "n_ambulances"]
+    df = df.drop_duplicates(keys, keep="last")
+    want = len(cfg["scenarios"]) * len(cfg["policies"]) * len(cfg.get("ambulances", [None]))
+    counts = df.groupby("seed").size()
+    complete = sorted(counts[counts == want].index)
+    dropped = sorted(set(df.seed) - set(complete))
+    df = df[df.seed.isin(complete)].sort_values(keys)
+    df.to_csv(out_root / "summary.csv", index=False)
+    print(f"merged {len(parts)} parts: {len(complete)} complete seeds {complete}"
+          + (f"; incomplete seeds left out: {dropped}" if dropped else ""))
+    return df
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", required=True)
+    ap.add_argument("--part", type=int, help="this process runs seeds[part::parts]")
+    ap.add_argument("--parts", type=int, default=1)
+    ap.add_argument("--resume", action="store_true", help="skip runs that already have metrics.json")
+    ap.add_argument("--merge", action="store_true", help="only combine summary_*.csv into summary.csv")
     args = ap.parse_args()
     cfg = yaml.safe_load(open(ROOT / args.config if not Path(args.config).is_absolute() else args.config))
     out_root = ROOT / "runs" / cfg.get("name", "exp")
+    if args.merge:
+        merge(cfg, out_root)
+        return
+    seeds = cfg["seeds"] if args.part is None else cfg["seeds"][args.part::args.parts]
+    summary = out_root / ("summary.csv" if args.part is None else f"summary_{args.part}.csv")
     rows = []
-    for sc in cfg["scenarios"]:
-        for seed in cfg["seeds"]:
+    for seed in seeds:
+        for sc in cfg["scenarios"]:
             for pol in cfg["policies"]:
                 for n_amb in cfg.get("ambulances", [None]):
-                    m = run_one(sc, seed, pol, out_root, cfg.get("options", {}).get(pol), n_amb)
+                    run_id = f"{sc}_seed{seed}_{pol}" + (f"_amb{n_amb}" if n_amb else "")
+                    done = out_root / run_id / "metrics.json"
+                    if args.resume and done.exists():
+                        m = json.loads(done.read_text())
+                    else:
+                        m = run_one(sc, seed, pol, out_root, cfg.get("options", {}).get(pol), n_amb)
+                        print(f"{sc} seed={seed} {pol:8s} served={m['served_rate']:.2f} "
+                              f"red_win={m['red_in_window_rate']:.2f} resp={m['response_time_mean']} "
+                              f"({m['wall_seconds']}s)", flush=True)
                     m["n_ambulances"] = n_amb
                     rows.append(m)
-                    print(f"{sc} seed={seed} {pol:8s} served={m['served_rate']:.2f} red_win={m['red_in_window_rate']:.2f} "
-                          f"resp={m['response_time_mean']} ({m['wall_seconds']}s)", flush=True)
-    df = pd.DataFrame(rows)
-    df.to_csv(out_root / "summary.csv", index=False)
-    print(f"\nsaved {len(df)} runs to {out_root.relative_to(ROOT)}/summary.csv")
+                    out_root.mkdir(parents=True, exist_ok=True)
+                    pd.DataFrame(rows).to_csv(summary, index=False)      # after every run: a stopped job keeps it
+    print(f"\nsaved {len(rows)} runs to {summary.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":

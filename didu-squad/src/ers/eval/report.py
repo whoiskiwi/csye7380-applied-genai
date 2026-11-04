@@ -16,7 +16,9 @@ from ers.eval.stats import paired
 
 ORDER = ["B0", "B1", "MA-NoNeg", "MA"]
 SHOW = [("served_rate", "Served in window (share)"), ("red_in_window_rate", "Red patients in window (share)"),
+        ("red_initial_in_window_rate", "Red at triage, in window (share)"),
         ("unserved_critical_incidents", "Unserved critical incidents"), ("capability_match_rate", "Capability match (share)"),
+        ("capability_match_rate_ry", "Capability match, red + yellow only (share)"),
         ("response_time_mean", "Mean response time (min)"), ("time_critical_response_mean", "Cardiac arrest / stroke response (min)"),
         ("ambulance_utilisation", "Ambulance utilisation")]
 
@@ -36,6 +38,8 @@ def main():
     args = ap.parse_args()
     exp = ROOT / args.exp_dir if not Path(args.exp_dir).is_absolute() else Path(args.exp_dir)
     df = pd.read_csv(exp / "summary.csv")
+    if "n_ambulances" in df and df.n_ambulances.nunique() > 1:
+        raise SystemExit("summary mixes ambulance counts; report each count separately")
     pols = [p for p in ORDER if p in set(df.policy)]
     lines = [f"# Results ({exp.name})", "",
              f"{df.scenario.nunique()} scenarios × {df.seed.nunique()} seeds; every method runs on the same generated "
@@ -59,7 +63,8 @@ def main():
     if not llm.empty:
         cols = [c for c in ["llm_calls", "llm_failures", "fallbacks", "partial_fills", "fallback_rate", "tokens_in",
                             "tokens_out", "agent_escalations", "mean_rounds", "rule_retries", "rule_violations_kept",
-                            "accept_mismatch", "redirects", "messages", "wall_seconds"] if c in llm]
+                            "accept_mismatch", "redirects", "unit_negotiations", "unit_mean_rounds", "neutral_loads",
+                            "messages", "wall_seconds"] if c in llm]
         lines += ["## LLM usage per run (mean)", "", _md(llm.groupby("policy")[cols].mean().reset_index()), ""]
 
     rule_rows = []
@@ -80,7 +85,7 @@ def main():
         man = json.loads((d.parent / "manifest.json").read_text())
         for line in open(d):
             r = json.loads(line)
-            if r.get("final_destination"):
+            if r.get("final_destination") and r.get("dispatch_proposal"):     # outcome-neutral loads are not proposed
                 rows.append({"policy": man["policy"], "rule": r["final_destination"] == r["rule_reference"],
                              "nearest": r["final_destination"] == r["baseline"],
                              "changed": r["final_destination"] != r["dispatch_proposal"], "red": r["lead_color"] == "red"})

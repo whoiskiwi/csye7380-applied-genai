@@ -1,8 +1,7 @@
 """Draw the system workflow figure.
 
 Usage:
-    python3 docs/assets/draw_workflow.py en docs/assets/workflow.png
-    python3 docs/assets/draw_workflow.py zh docs/assets/workflow_zh.png
+    python3 docs/assets/draw_workflow.py docs/assets/workflow.png
 """
 import sys
 
@@ -13,93 +12,49 @@ from matplotlib import font_manager as fm
 from matplotlib.patches import FancyArrowPatch, FancyBboxPatch, PathPatch
 from matplotlib.path import Path
 
-for f in ["/Library/Fonts/Arial Unicode.ttf", "/System/Library/Fonts/Hiragino Sans GB.ttc",
-          "/System/Library/Fonts/STHeiti Medium.ttc"]:
-    try:
-        fm.fontManager.addfont(f)
-    except Exception:
-        pass
+try:
+    fm.fontManager.addfont("/Library/Fonts/Arial Unicode.ttf")     # circled step numbers
+except Exception:
+    pass
 
-LANG = sys.argv[1] if len(sys.argv) > 1 else "en"
-OUT = sys.argv[2] if len(sys.argv) > 2 else "workflow.png"
+OUT = sys.argv[1] if len(sys.argv) > 1 else "workflow.png"
+LBL = ["Arial Unicode MS"]
+TTL = ["Arial", "Arial Unicode MS"]
 
-if LANG == "zh":
-    LBL = ["Hiragino Sans GB", "Arial Unicode MS"]
-    TTL = ["Heiti TC", "Hiragino Sans GB", "Arial Unicode MS"]
-else:
-    LBL = ["Arial Unicode MS"]
-    TTL = ["Arial", "Arial Unicode MS"]
-
-T = {
-    "en": dict(
-        call=("911 call + call-taker", "Human, simulated by code; noisy record"),
-        ia=("Incident Assessment Agent", "(duty supervisor)\nRanks incidents, sets priority"),
-        dsp=("Dispatch Agent", "(dispatcher + transport)\nUnits, teams, patient destinations"),
-        tri=("On-scene triage", "(START rules, code)\nReal severity per patient"),
-        ho=("Handover", "ER team; unit back in service"),
-        ra=("Resource Allocation Agent", "(incident commander)\nCalled on escalation or conflict"),
-        hc=("Hospital Coordination Agent", "(regional hospital coordination)\nAccept / reject admissions, share staff"),
-        ha=("Hospital agent ×3", "(ED charge nurse)\nReport limits, divert, request staff"),
-        cad_title="CAD + hospital\nstatus board",
-        cad_body="(Python code, no model)\n\nRecords all facts:\nambulances, rescue teams,\nincidents, ER beds,\ndoctors & nurses\n(skills, workload),\nregional staff pool\n\nChecks every PROPOSE /\nCOMMIT, then executes\n(no double booking,\nno over-capacity,\nno refusal after departure)",
-        e1="① incident record: location, type,\n    reported victims, dispatch code",
-        e2="② INFORM incident\n+ priority",
-        e3="③ INFORM pre-alert:\nexpected patients, priority",
-        e4="④ PROPOSE units + teams\n⑫ COMMIT transport",
-        e5="⑤ units on scene",
-        e6a="⑥ scene report",
-        e6b="⑥ scene report →\nre-assess priority",
-        e7="⑦ patients to\ntransport",
-        e8="⑧ PROPOSE\nadmission",
-        e11="⑪ ACCEPT /\nREJECT /\nCOUNTER\n(≤ 3 rounds)",
-        e9="⑨ REQUEST\ncapacity",
-        e10="⑩ R/Y/G limits,\nstaff needs,\ndiversion\n(before departure)",
-        e13="⑬ COMMIT pool staff",
-        e14="⑭ arrives at hospital",
-        e15="⑮ unit free; beds,\nstaff updated",
-        ea="Ⓐ REQUEST\nunit conflict",
-        eb="Ⓑ INFORM\nescalation",
-        ec="Ⓒ REQUEST\nno deal after\n3 rounds\n(admission or\nstaff pool)",
-        ed="Ⓓ COMMIT ruling",
-        ee="Ⓔ result",
-        lg=("Strong model (costly)", "Small model (cheap)", "Python code, no model",
-            "main flow, every incident", "escalation or conflict only"),
-    ),
-    "zh": dict(
-        call=("911 来电 + 接线员", "（人工，代码模拟）结构化记录，有误差"),
-        ia=("事故评估 Agent", "（值班主管）\n多起事故排优先级"),
-        dsp=("调度 Agent", "（调度员 + 转运）\n派车和小队，提出送院方案"),
-        tri=("现场分诊", "（START 规则，代码）\n每个伤员的真实伤情"),
-        ho=("交接", "急诊团队接手，车辆恢复可用"),
-        ra=("资源分配 Agent", "（总指挥）\n升级上报或有冲突时调用"),
-        hc=("医院协调 Agent", "（区域医院协调中心）\n审批收治，协调人员共享"),
-        ha=("医院 Agent ×3", "（急诊负责护士）\n报接收上限、分流、申请人手"),
-        cad_title="CAD 系统\n+ 医院状态看板",
-        cad_body="（Python 代码，不用模型）\n\n记录所有事实：\n救护车、救援小队、\n事故、急诊床位、\n医生和护士\n（技能、工作量）、\n区域后备人员池\n\n检查每个提议和决定\n后再执行：\n不重复派车\n不超床位和工作量\n出发后不能拒收",
-        e1="① 事故记录：地点、类型、\n    报告伤员数、调度代码",
-        e2="② INFORM\n事故信息 + 优先级",
-        e3="③ INFORM 预先通知：\n预计伤员数、优先级",
-        e4="④ PROPOSE 派车和小队\n⑫ COMMIT 转运",
-        e5="⑤ 单位到场",
-        e6a="⑥ 现场报告",
-        e6b="⑥ 现场报告 →\n重新评估优先级",
-        e7="⑦ 待送院\n伤员",
-        e8="⑧ PROPOSE\n送院方案",
-        e11="⑪ ACCEPT /\nREJECT /\nCOUNTER\n（≤3 轮）",
-        e9="⑨ REQUEST\n询问容量",
-        e10="⑩ 红/黄/绿\n接收上限、\n人手需求、分流\n（仅限出发前）",
-        e13="⑬ COMMIT 后备人员分配",
-        e14="⑭ 到达医院",
-        e15="⑮ 车辆空出，\n床位和人员更新",
-        ea="Ⓐ REQUEST\n抢车或小队",
-        eb="Ⓑ INFORM\n事故升级",
-        ec="Ⓒ REQUEST\n3 轮没谈拢\n（收治或\n后备人员）",
-        ed="Ⓓ COMMIT 裁决",
-        ee="Ⓔ 结果",
-        lg=("贵模型（strong）", "便宜模型（fast）", "Python 代码，不用模型",
-            "实线：主流程，每起事故都走", "虚线：只在升级或冲突时走"),
-    ),
-}[LANG]
+T = dict(
+    call=("911 call + call-taker", "Human, simulated by code; noisy record"),
+    ia=("Incident Assessment Agent", "(duty supervisor)\nRanks incidents, reviews unit plans"),
+    dsp=("Dispatch Agent", "(dispatcher + transport)\nUnits, teams, redirects, destinations"),
+    tri=("On-scene triage", "(START rules, code)\nReal severity per patient"),
+    ho=("Handover", "ER team; unit back in service"),
+    ra=("Resource Allocation Agent", "(incident commander)\nCalled on escalation or conflict"),
+    hc=("Hospital Coordination Agent", "(regional hospital coordination)\nAccept / reject admissions, share staff"),
+    ha=("Hospital agent ×3", "(ED charge nurse)\nReport limits, divert, request staff"),
+    cad_title="CAD + hospital\nstatus board",
+    cad_body="(Python code, no model)\n\nRecords all facts:\nambulances, rescue teams,\nincidents, ER beds,\ndoctors & nurses\n(skills, workload),\nregional staff pool\n\nChecks every PROPOSE /\nCOMMIT, then executes\n(no double booking,\nno over-capacity,\nno refusal after departure)",
+    e1="① incident record: location, type,\n    reported victims, dispatch code",
+    e2="② INFORM incident\n+ priority",
+    e3="③ INFORM pre-alert:\nexpected patients, priority",
+    e4="④ PROPOSE units + teams\n⑫ COMMIT transport",
+    e5="⑤ units on scene",
+    e6a="⑥ scene report",
+    e6b="⑥ scene report →\nre-assess priority",
+    e7="⑦ patients to\ntransport",
+    e8="⑧ PROPOSE\nadmission",
+    e11="⑪ ACCEPT /\nREJECT /\nCOUNTER\n(≤ 3 rounds)",
+    e9="⑨ REQUEST\ncapacity",
+    e10="⑩ R/Y/G limits,\nstaff needs,\ndiversion\n(before departure)",
+    e13="⑬ COMMIT pool staff",
+    e14="⑭ arrives at hospital",
+    e15="⑮ unit free; beds,\nstaff updated",
+    ea="Ⓐ PROPOSE unit plan ↑\nACCEPT / COUNTER ↓\n(≤ 3 rounds)",
+    eb="Ⓑ INFORM escalation;\nREQUEST no deal on units",
+    ec="Ⓒ REQUEST\nno deal after\n3 rounds\n(admission or\nstaff pool)",
+    ed="Ⓓ COMMIT ruling",
+    ee="Ⓔ result",
+    lg=("Strong model (costly)", "Small model (cheap)", "Python code, no model",
+        "main flow, every incident", "escalation or conflict only"),
+)
 
 RED, GREEN, GREY, EDGE, INK, MUTED = "#b3132b", "#2f7f6d", "#f2f0f1", "#5c6370", "#1f2328", "#5c6370"
 FS_T, FS_S, FS_L = 14, 10.5, 10.5
@@ -157,8 +112,8 @@ ax.text(CADX, (cad_top + cad_bot) / 2 - 0.55, T["cad_body"], ha="center", va="ce
         color=MUTED, family=LBL, linespacing=1.35)
 
 box(MX, r0, MW, H * 0.85, *T["call"], "code")
-box(MX, r1, MW, H, *T["ia"], "fast")
-box(MX, r2, MW, H, *T["dsp"], "fast")
+box(MX, r1, MW, H, *T["ia"], "strong")
+box(MX, r2, MW, H, *T["dsp"], "strong")
 box(MX, r3, MW, H, *T["tri"], "code")
 box(MX, r4, MW, H, *T["ho"], "code")
 box(RX, yRA, RW, H, *T["ra"], "strong")
@@ -202,8 +157,13 @@ arrow([(CR, r4 + o), (ML, r4 + o)], T["e14"], (gx, r4 + o + 0.06))
 arrow([(ML, r4 - o), (CR, r4 - o)], T["e15"], (gx, r4 - o - 0.06), va="top")
 
 # ---------------- escalation / conflicts (dashed) ----------------
-arrow([(MR, r2 + 0.3), (RL, yRA - 0.3)], T["ea"], ((MR + RL) / 2 + 0.1, r2 + 0.62), dashed=True, va="top")
-arrow([(MR, r1 - 0.2), (RL, yRA + 0.3)], T["eb"], ((MR + RL) / 2, r1 - 0.02), dashed=True)
+# Ⓐ unit plan negotiation: Dispatch proposes up, Incident Assessment accepts or counters down
+xu, xd = MX + 1.0, MX + 1.35
+arrow([(xu, r2 + H / 2), (xu, r1 - H / 2)], dashed=True)
+arrow([(xd, r1 - H / 2), (xd, r2 + H / 2)], T["ea"], (xd + 0.1, (r1 + r2) / 2 - 0.05), dashed=True, ha="left",
+      va="center")
+arrow([(MR, r1 - 0.2), (RL, yRA + 0.3)], T["eb"], (RL + 0.12, yRA + H / 2 + 0.32), dashed=True, ha="left",
+      va="center")
 arrow([(RX, yHC + H / 2), (RX, yRA - H / 2)], T["ec"], (RX + 0.12, (yHC + yRA) / 2), dashed=True, ha="left", va="center")
 # Ⓓ ruling -> CAD: through the gap between IA and dispatch
 yd = (r1 + r2) / 2 - 0.15

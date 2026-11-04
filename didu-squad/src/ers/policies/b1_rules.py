@@ -6,6 +6,7 @@
   window; otherwise the closest hospital that can accept. Green patients avoid the
   trauma center when another hospital can take them.
 - A hospital that can no longer take yellow patients for lack of nurses gets pool staff first-come.
+- Rescue teams: one per trapped patient still to free, at most two per incident.
 """
 from __future__ import annotations
 
@@ -13,7 +14,7 @@ from ers.config import assumptions
 from ers.env.actions import AllocatePoolStaff, AssignUnits, CommitTransport
 from ers.env.entities import Color, PatientStatus
 from ers.env.outcomes import window_deadline
-from ers.policies.common import CODE_RANK, admissible, ambulances_short, nearest, needs_team, pick_load
+from ers.policies.common import CODE_RANK, admissible, ambulances_short, nearest, pick_load, teams_short
 
 
 def incident_rank(sim, inc):
@@ -53,10 +54,8 @@ class RulePolicy:
         actions = []
         idle_a, idle_t = sim.idle_ambulances(), sim.idle_teams()
         for inc in sorted(sim.active_incidents(), key=lambda i: incident_rank(sim, i)):
-            teams = []
-            if needs_team(sim, inc) and idle_t:
-                teams = nearest(sim, idle_t, inc.location)[:1]
-                idle_t = [u for u in idle_t if u not in teams]
+            teams = nearest(sim, idle_t, inc.location)[:teams_short(sim, inc)]
+            idle_t = [u for u in idle_t if u not in teams]
             n = ambulances_short(sim, inc)
             urgent = inc.dispatch_code in ("E", "D") or incident_rank(sim, inc)[1] < 0
             pool = sorted(idle_a, key=lambda u: (not (urgent and u.als), sim.geo.travel_time(u.location, inc.location), u.id))

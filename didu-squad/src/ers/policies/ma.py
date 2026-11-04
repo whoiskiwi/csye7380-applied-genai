@@ -2,28 +2,35 @@
 
 Flow per minute (numbers match the workflow figure):
   ①–③  Incident Assessment ranks incidents, informs Dispatch, pre-alerts Hospital Coordination
-  ④     Dispatch proposes units                      (Ⓐ conflict -> Resource Allocation)
+  ④     Dispatch proposes units: idle units, a second rescue team where two patients are trapped, and empty
+        ambulances it may pull from a less urgent incident to a starving one
+  Ⓑ     when the plan leaves an incident worse off than a less urgent one, Incident Assessment reviews it and may
+        counter, Dispatch accepts or counters back, up to 3 rounds  (no deal -> Resource Allocation)
   ⑦–⑪  Dispatch proposes destinations, Hospital Coordination asks hospitals and accepts /
         rejects / counters, up to 3 rounds         (Ⓒ no deal -> Resource Allocation)
+        Loads whose outcome cannot depend on the hospital (green only; red with no in-window match) go to the
+        nearest hospital that can take them, decided in code.
   ⑫ ⑬  commits go to the CAD; pool staff negotiated between hospitals via Hospital Coordination
 
-`negotiate=False` gives MA-NoNeg: same agents, one round, no counters, no commander,
-pool staff first come first served.
+`negotiate=False` gives MA-NoNeg: same agents, same information and actions, but Dispatch's unit plan is executed
+as proposed, transport has one round and no counters, no commander, pool staff first come first served.
 """
 from __future__ import annotations
+
+from collections import Counter
 
 from ers.agents import tools as T
 from ers.agents.runtime import AgentRuntime, prompt
 from ers.agents.schemas import (AdmissionDecisionsOutput, AssessmentOutput, DispatchUnitsOutput, HospitalReport,
                                 PoolPlanOutput, PoolReply, RulingOutput, TransportProposalsOutput,
-                                TransportRepliesOutput)
+                                TransportRepliesOutput, UnitReplyOutput, UnitReviewOutput)
 from ers.config import assumptions
 from ers.env.actions import AllocatePoolStaff, AssignUnits, CommitTransport, ReassignUnit, SetPriority
-from ers.env.entities import Color, PatientStatus
+from ers.env.entities import Color, PatientStatus, UnitStatus
 from ers.env.outcomes import window_deadline
 from ers.messaging.schema import MessageBus
 from ers.policies.b1_rules import choose_hospital, incident_rank
-from ers.policies.common import admissible, ambulances_short, needs_team, pick_load, trips_needed
+from ers.policies.common import admissible, ambulances_short, pick_load, teams_short, trips_needed
 
 COLORS = ("red", "yellow", "green")
 
@@ -48,7 +55,6 @@ class MultiAgentPolicy:
         self.bus: MessageBus | None = None
         self.decisions: list[dict] = []
         self.reports: dict[str, dict] = {}
-        self._report_sig: dict[str, tuple] = {}
         self.pre_alerts: dict[str, dict] = {}
         self._assessed_calls: set[str] = set()
         self._assessed_triage: set[str] = set()
@@ -59,7 +65,10 @@ class MultiAgentPolicy:
         self._last_unit_sig = None
         self.partial_fills = 0
         self._last_unit_t = -99
-        self._last_retask_sig = None
+        self.unit_negotiations = 0
+        self.unit_rounds_total = 0
+        self.unit_outcomes: Counter = Counter()
+        self.neutral_loads = 0
         self.redirects = 0
         self.accept_mismatch = 0
 
@@ -74,6 +83,9 @@ class MultiAgentPolicy:
                 "tokens_in": self.rt.tokens_in, "tokens_out": self.rt.tokens_out,
                 "agent_escalations": self.escalations, "redirects": self.redirects, "accept_mismatch": self.accept_mismatch, "allocation_conflicts": self.conflicts,
                 "mean_rounds": round(sum(self.rounds_used) / len(self.rounds_used), 2) if self.rounds_used else 0,
+                "unit_negotiations": self.unit_negotiations,
+                "unit_mean_rounds": round(self.unit_rounds_total / self.unit_negotiations, 2) if self.unit_negotiations else 0,
+                "unit_outcomes": dict(self.unit_outcomes), "neutral_loads": self.neutral_loads,
                 "calls_per_agent": dict(self.rt.per_agent), "rule_log": list(self.rt.rule_log)}
 
     def decide(self, sim) -> list:
@@ -81,8 +93,6 @@ class MultiAgentPolicy:
             self.bus = MessageBus(sim)
         self._assess(sim)
         self._dispatch_units(sim)
-        if self.negotiate:
-            self._retask(sim)
         self._transport(sim)
         self._staff_pool(sim)
         return []
@@ -96,7 +106,7 @@ class MultiAgentPolicy:
         sim.log("fallback", what=what)
 
     @staticmethod
-    def _counts(sim, inc) -> dict:
+    def _counts(inc) -> dict:
         if inc.triaged:
             left = [p for p in inc.patients if p.status != PatientStatus.DECEASED]
             return {c: sum(p.true_color.value == c for p in left) for c in COLORS}
@@ -111,7 +121,7 @@ class MultiAgentPolicy:
             return
         rows = []
         for i in active:
-            c = self._counts(sim, i)
+            c = self._counts(i)
             ambs, teams = sim.units_at(i)
             rows.append({"id": i.id, "type": i.type, "t_call": i.t_call, "dispatch_code": i.dispatch_code,
                          "triaged": i.triaged, "victims": sum(c.values()), **c, "waited": sim.t - i.t_call,
@@ -162,116 +172,302 @@ class MultiAgentPolicy:
                               incident_id=e.incident_id, reason_code="ESCALATION")
                 if self.negotiate:
                     self.escalations += 1
-                    self._units_ruling(sim, None, f"escalation of {e.incident_id}: {e.reason}")
+                    plan = self._units_ruling(sim, None, f"escalation of {e.incident_id}: {e.reason}")
+                    if plan:
+                        self._execute_units(sim, plan, "ResourceAllocation")
 
-    # ------------------------------------------------------------------ ④ dispatch units
+    # ------------------------------------------------------------------ ④ dispatch units, Ⓑ unit negotiation (full MA)
+    def _urgent(self, sim, inc) -> bool:
+        """Code E, or red patients (reported before triage, true after)."""
+        return inc.dispatch_code == "E" or self._counts(inc)["red"] > 0
+
+    def _starving(self, sim, inc) -> bool:
+        """Urgent, a critical patient could leave now or soon, and no empty ambulance is there or on the way."""
+        ambs, _ = sim.units_at(inc)
+        if not self._urgent(sim, inc) or any(not a.patient_ids for a in ambs):
+            return False
+        if not inc.triaged:
+            return True
+        return any(p.true_color == Color.RED and p.status in (PatientStatus.READY, PatientStatus.EXTRICATING)
+                   for p in inc.patients)
+
+    @staticmethod
+    def _movable_row(sim, w, inc) -> dict:
+        amb = w["amb"]
+        row = {"unit_id": amb.id, "eta": sim.geo.travel_time(sim.position(amb), inc.location), "als": amb.als,
+               "reassignable": True, "currently_at": w["incident"].id,
+               "current_incident_priority": w["incident"].priority or 99, "why_free": w["why"]}
+        if w["why"] == "waiting_for_extrication":
+            row.update(trapped_left=w["trapped_left"], red_trapped=w["red_trapped"],
+                       next_freed_in_min=w["next_freed_in_min"])
+        elif w["why"] == "en_route_to_less_urgent":
+            row["minutes_to_current_incident"] = w["minutes_left"]
+        return row
+
     def _unit_task(self, sim):
+        """Incidents that still need units, each with its candidates. Idle units are candidates everywhere; an
+        ambulance already assigned elsewhere is a candidate only for a starving incident more urgent than its own."""
         idle_a, idle_t = sim.idle_ambulances(), sim.idle_teams()
-        if not idle_a and not idle_t:
-            return None
+        waiting = self._waiting_units(sim)
         rows = []
         for i in sorted(sim.active_incidents(), key=lambda i: (i.priority or 99, i.t_call)):
-            short, team = ambulances_short(sim, i), needs_team(sim, i)
-            if short <= 0 and not team:
+            short, tshort = ambulances_short(sim, i), teams_short(sim, i)
+            if short <= 0 and tshort <= 0:
                 continue
-            c = self._counts(sim, i)
-            rows.append({
-                "id": i.id, "priority": i.priority or 99, "dispatch_code": i.dispatch_code, "type": i.type, **c,
-                "ambulances_short": short, "needs_team": team,
-                "ambulance_candidates": [{"unit_id": u.id, "eta": sim.geo.travel_time(u.location, i.location),
-                                          "als": u.als} for u in sorted(idle_a, key=lambda u: sim.geo.travel_time(
-                                              u.location, i.location))[:4]],
-                "team_candidates": [{"unit_id": u.id, "eta": sim.geo.travel_time(u.location, i.location)}
-                                    for u in sorted(idle_t, key=lambda u: sim.geo.travel_time(u.location, i.location))[:2]]
-                if team else [],
-            })
-        if not rows or (not idle_a and not any(r["needs_team"] for r in rows)):
+            prio, starving = i.priority or 99, self._starving(sim, i)
+            amb = []
+            if short > 0:
+                amb = [{"unit_id": u.id, "eta": sim.geo.travel_time(u.location, i.location), "als": u.als}
+                       for u in sorted(idle_a, key=lambda u: sim.geo.travel_time(u.location, i.location))[:4]]
+                if starving:
+                    movable = [w for w in waiting if w["incident"].id != i.id and (w["incident"].priority or 99) > prio]
+                    movable.sort(key=lambda w: sim.geo.travel_time(sim.position(w["amb"]), i.location))
+                    amb += [self._movable_row(sim, w, i) for w in movable[:3]]
+            teams = [{"unit_id": u.id, "eta": sim.geo.travel_time(u.location, i.location)}
+                     for u in sorted(idle_t, key=lambda u: sim.geo.travel_time(u.location, i.location))[:2]] \
+                if tshort > 0 else []
+            if not amb and not teams:
+                continue
+            c = self._counts(i)
+            rows.append({"id": i.id, "priority": prio, "dispatch_code": i.dispatch_code, "type": i.type, **c,
+                         "urgent": self._urgent(sim, i), "starving": starving, "waited": sim.t - i.t_call,
+                         "ambulances_short": short, "teams_short": tshort,
+                         "ambulance_candidates": amb, "team_candidates": teams})
+        if not rows:
             return None
         return {"t": sim.t, "idle_ambulances": len(idle_a), "idle_teams": len(idle_t), "incidents": rows}
 
-    def _valid_assignments(self, sim, assignments, inc_ids):
-        used, ok = set(), []
+    def _valid_assignments(self, sim, assignments, task):
+        """Keep only usable units: idle units for any listed incident, a reassignable ambulance only for the incident
+        that lists it, every unit once."""
+        rows = {r["id"]: r for r in task["incidents"]}
         idle_a = {u.id for u in sim.idle_ambulances()}
         idle_t = {u.id for u in sim.idle_teams()}
+        used, ok = set(), []
         for a in assignments:
-            if a.incident_id not in inc_ids:
+            r = rows.get(a.incident_id)
+            if r is None:
                 continue
-            ambs = [u for u in a.ambulance_ids if u in idle_a and u not in used]
-            teams = [u for u in a.team_ids if u in idle_t and u not in used]
+            movable = {c["unit_id"] for c in r["ambulance_candidates"] if c.get("reassignable")}
+            ambs = [u for u in dict.fromkeys(a.ambulance_ids) if (u in idle_a or u in movable) and u not in used]
+            teams = [u for u in dict.fromkeys(a.team_ids) if u in idle_t and u not in used]
             used.update(ambs + teams)
             if ambs or teams:
                 ok.append((a.incident_id, ambs, teams, a.reason))
         return ok
 
+    @staticmethod
+    def _plan_json(plan) -> list[dict]:
+        return [{"incident_id": i, "ambulance_ids": a, "team_ids": t} for i, a, t, _ in plan]
+
+    @staticmethod
+    def _plan_text(plan) -> str:
+        return "; ".join(f"{i}<-{','.join(a + t)}" for i, a, t, _ in plan) or "no units"
+
+    @staticmethod
+    def _same_plan(p, q) -> bool:
+        def canon(plan):
+            return {(i, frozenset(a), frozenset(t)) for i, a, t, _ in plan}
+        return canon(p) == canon(q)
+
+    @staticmethod
+    def _unit_issues(task, plan) -> list[str]:
+        """Where a plan leaves an incident worse off than a less urgent one (what Incident Assessment reviews)."""
+        rows = {r["id"]: r for r in task["incidents"]}
+        got = {iid: (a, t) for iid, a, t, _ in plan}
+        used = {u for _, a, t, _ in plan for u in a + t}
+        issues = []
+        for r in task["incidents"]:
+            ambs, teams = got.get(r["id"], ([], []))
+            if r["ambulances_short"] > 0 and not ambs:
+                less = [iid for iid, a, _, _ in plan if a and rows[iid]["priority"] > r["priority"]]
+                spare = [c["unit_id"] for c in r["ambulance_candidates"] if c["unit_id"] not in used]
+                if less:
+                    issues.append(f"{r['id']} (priority {r['priority']}) gets no ambulance while less urgent {less} get one")
+                elif r["starving"] and spare:
+                    issues.append(f"{r['id']} is starving (urgent, no ambulance coming) and gets none; "
+                                  f"unused candidates {spare}")
+            if r["urgent"] and ambs:
+                eta = {c["unit_id"]: c["eta"] for c in r["ambulance_candidates"]}
+                best = min(eta.get(u, 999) for u in ambs)
+                closer = [u for iid, a, _, _ in plan if rows[iid]["priority"] > r["priority"] for u in a
+                          if eta.get(u, 999) < best - 2]
+                if closer:
+                    issues.append(f"{closer} are closer to urgent {r['id']} but go to less urgent incidents")
+            if r["teams_short"] > len(teams) and any(c["unit_id"] not in used for c in r["team_candidates"]):
+                issues.append(f"{r['id']} needs {r['teams_short']} more rescue team(s) and an idle one is unused")
+        return issues
+
+    @staticmethod
+    def _redirect_violations(plan, task) -> list[str]:
+        """Redirect rule shared by every prompt: only to a more urgent incident (guaranteed by the candidate lists),
+        and never a unit waiting for an extrication that ends within 15 minutes."""
+        cands = {(r["id"], c["unit_id"]): c for r in task["incidents"] for c in r["ambulance_candidates"]}
+        bad = []
+        for iid, ambs, _, _ in plan:
+            for u in ambs:
+                c = cands.get((iid, u))
+                if c and c.get("why_free") == "waiting_for_extrication" and c.get("next_freed_in_min") is not None \
+                        and c["next_freed_in_min"] <= 15:
+                    bad.append(f"{u}: the next patient at {c['currently_at']} is freed in {c['next_freed_in_min']} "
+                               f"min, so keep it there")
+        return bad
+
+    def _execute_units(self, sim, plan, by, thread=None):
+        for iid, ambs, teams, _ in plan:
+            idle = [u for u in ambs if sim.ambulances[u].status == UnitStatus.IDLE]
+            moved = [u for u in ambs if u not in idle]
+            if idle or teams:
+                self.bus.send(by, "CAD", "PROPOSE" if by == "Dispatch" else "COMMIT", f"send {idle + teams} to {iid}",
+                              incident_id=iid, payload={"ambulances": idle, "teams": teams}, thread_id=thread,
+                              reason_code="OK" if by == "Dispatch" else "HIGHER_PRIORITY")
+                sim.submit(AssignUnits(iid, idle, teams, by=by))
+            for u in moved:
+                src = sim.ambulances[u].incident_id
+                if sim.submit(ReassignUnit(u, iid, by=by)).ok:
+                    self.redirects += 1
+                    self.bus.send(by, "CAD", "COMMIT", f"redirect {u} from {src} to {iid}", incident_id=iid,
+                                  payload={"ambulance_id": u, "from_incident": src}, thread_id=thread,
+                                  reason_code="HIGHER_PRIORITY")
+
     def _dispatch_units(self, sim):
         task = self._unit_task(sim)
         if task is None:
             return
-        # ask again only when the situation changed (or every 5 minutes if Dispatch chose to hold units)
+        # ask again when the situation changed, or after 2 minutes if Dispatch left idle candidates unused
+        idle_cands = any(not c.get("reassignable") for r in task["incidents"] for c in r["ambulance_candidates"]) \
+            or any(r["team_candidates"] for r in task["incidents"])
         sig = (tuple(u.id for u in sim.idle_ambulances()), tuple(u.id for u in sim.idle_teams()),
-               tuple((r["id"], r["ambulances_short"], r["needs_team"], r["priority"]) for r in task["incidents"]))
-        if sig == self._last_unit_sig and sim.t - self._last_unit_t < 5:
+               tuple((r["id"], r["ambulances_short"], r["teams_short"], r["priority"],
+                      tuple(c["unit_id"] for c in r["ambulance_candidates"] if c.get("reassignable")))
+                     for r in task["incidents"]))
+        if sig == self._last_unit_sig and (not idle_cands or sim.t - self._last_unit_t < 2):
             return
         self._last_unit_sig, self._last_unit_t = sig, sim.t
-        inc_ids = {r["id"] for r in task["incidents"]}
         out = self._run("Dispatch", "Dispatch", prompt("dispatch_units"), DispatchUnitsOutput,
-                        {"task": "dispatch_units", **task}, T.dispatch_tools(sim))
+                        {"task": "dispatch_units", **task}, T.dispatch_tools(sim),
+                        soft=lambda o: "; ".join(self._redirect_violations(
+                            self._valid_assignments(sim, o.assignments, task), task)[:3]) or None)
         if out is None:
             self._fallback(sim, "dispatch_units")
             self._rule_dispatch(sim)
             return
-        proposal = self._valid_assignments(sim, out.assignments, inc_ids)
-        # conflict: Dispatch says so, or a more urgent short incident got nothing while a less urgent one got units
-        served = {iid for iid, a, t, _ in proposal}
-        prio = {r["id"]: r["priority"] for r in task["incidents"]}
-        starved = [r for r in task["incidents"] if r["id"] not in served and r["ambulances_short"] > 0
-                   and any(prio[s] > r["priority"] for s in served)]
-        conflict = out.conflict or bool(starved)
-        if conflict:
+        plan = self._valid_assignments(sim, out.assignments, task)
+        issues = self._unit_issues(task, plan)
+        if out.conflict:
+            issues.insert(0, f"Dispatch reports a conflict: {out.conflict_note}")
+        if issues:
             self.conflicts += 1
-        if conflict and self.negotiate:
-            thread = self.bus.new_thread()
-            self.bus.send("Dispatch", "ResourceAllocation", "REQUEST",
-                          f"unit conflict: {out.conflict_note or 'urgent incident left without units'}",
-                          payload={"proposal": [{"incident_id": i, "ambulances": a, "teams": t} for i, a, t, _ in proposal]},
-                          thread_id=thread, reason_code="HIGHER_PRIORITY")
-            self.escalations += 1
-            if self._units_ruling(sim, task, out.conflict_note or "starved incident", thread, proposal):
-                return
-        for iid, ambs, teams, reason in proposal:
-            self.bus.send("Dispatch", "CAD", "PROPOSE", f"send {ambs + teams} to {iid}", incident_id=iid,
-                          payload={"ambulances": ambs, "teams": teams}, reason_code="OK")
-            sim.submit(AssignUnits(iid, ambs, teams, by="Dispatch"))
+        by, thread = "Dispatch", None
+        if issues and self.negotiate:
+            plan, by, thread = self._negotiate_units(sim, task, plan, issues)
+        self._execute_units(sim, plan, by, thread)
 
-    def _units_ruling(self, sim, task, note, thread=None, proposal=None) -> bool:
+    def _negotiate_units(self, sim, task, plan, issues):
+        """Ⓑ Incident Assessment reviews Dispatch's plan and may counter; Dispatch accepts or counters back; after
+        max_rounds without agreement the commander rules. Returns (plan to execute, who decided, thread)."""
+        thread = self.bus.new_thread()
+        self.unit_negotiations += 1
+        counter = None
+        for rnd in range(1, self.max_rounds + 1):
+            self.unit_rounds_total += 1
+            self.bus.send("Dispatch", "IncidentAssessment", "PROPOSE", f"units: {self._plan_text(plan)}",
+                          payload={"plan": self._plan_json(plan)}, thread_id=thread, round=rnd)
+
+            def review_rules(o, plan=plan):
+                if o.verdict == "ACCEPT":
+                    idle_left = [s for s in self._unit_issues(task, plan) if "starving" in s and "unused" in s]
+                    return f"the plan leaves a starving incident without a unit: {idle_left[0]}" if idle_left else None
+                mine = self._valid_assignments(sim, o.assignments, task)
+                bad = self._redirect_violations(mine, task)
+                bad += [s for s in self._unit_issues(task, mine) if "while less urgent" in s]
+                return "; ".join(bad[:3]) or None
+
+            rev = self._run("IncidentAssessment", "IncidentAssessment", prompt("incident_assessment"), UnitReviewOutput,
+                            {"task": "unit_review", "t": sim.t, "round": rnd, "issues": issues,
+                             "dispatch_plan": self._plan_json(plan), "incidents": task["incidents"]},
+                            T.incident_assessment_tools(sim), soft=review_rules)
+            if rev is None:
+                self._fallback(sim, "unit_review")
+                return plan, "Dispatch", thread
+            mine = self._valid_assignments(sim, rev.assignments, task) if rev.verdict == "COUNTER" else []
+            if not mine or self._same_plan(mine, plan):
+                self.bus.send("IncidentAssessment", "Dispatch", "ACCEPT", f"plan accepted: {rev.rationale}",
+                              thread_id=thread, round=rnd, reason_code="OK")
+                self.unit_outcomes["dispatch_plan" if rnd == 1 else "dispatch_counter"] += 1
+                return plan, "Dispatch" if rnd == 1 else "Dispatch+IncidentAssessment", thread
+            counter = mine
+            self.bus.send("IncidentAssessment", "Dispatch", "COUNTER", f"units: {self._plan_text(counter)}: {rev.rationale}",
+                          payload={"plan": self._plan_json(counter)}, thread_id=thread, round=rnd,
+                          reason_code=rev.reason_code)
+
+            def reply_rules(o, plan=plan, counter=counter):
+                if o.verdict == "ACCEPT":
+                    return None
+                cands = {(r["id"], c["unit_id"]): c for r in task["incidents"] for c in r["ambulance_candidates"]}
+                close = [u for iid, a, _, _ in counter for u in a
+                         if (cands.get((iid, u)) or {}).get("minutes_to_current_incident", 99) <= 3]
+                e_ids = {r["id"] for r in task["incidents"] if r["dispatch_code"] == "E"}
+                lost_e = [iid for iid, a, t, _ in plan if iid in e_ids and (a or t)
+                          and not any(j == iid and (b or s) for j, b, s, _ in counter)]
+                if close or lost_e:
+                    return None
+                return "the counter pulls no ambulance that is 3 minutes or less from its call and leaves no code E " \
+                       "incident without a unit, so ACCEPT it"
+
+            rep = self._run("Dispatch", "Dispatch", prompt("dispatch_units"), UnitReplyOutput,
+                            {"task": "unit_reply", "t": sim.t, "round": rnd, "own_plan": self._plan_json(plan),
+                             "counter_plan": self._plan_json(counter), "counter_reason": rev.rationale,
+                             "incidents": task["incidents"]}, T.dispatch_tools(sim), soft=reply_rules)
+            if rep is None:
+                self._fallback(sim, "unit_reply")
+            back = self._valid_assignments(sim, rep.assignments, task) if rep and rep.verdict == "COUNTER" else []
+            if not back or self._same_plan(back, counter):
+                self.bus.send("Dispatch", "IncidentAssessment", "ACCEPT", "counter accepted", thread_id=thread,
+                              round=rnd, reason_code="OK")
+                self.unit_outcomes["ia_counter"] += 1
+                return counter, "Dispatch+IncidentAssessment", thread
+            self.bus.send("Dispatch", "IncidentAssessment", "COUNTER", f"units: {self._plan_text(back)}: {rep.rationale}",
+                          payload={"plan": self._plan_json(back)}, thread_id=thread, round=rnd,
+                          reason_code=rep.reason_code)
+            plan, issues = back, self._unit_issues(task, back)
+        # no agreement: the commander rules on both positions
+        self.bus.send("IncidentAssessment", "ResourceAllocation", "REQUEST",
+                      f"no agreement on units after {self.max_rounds} rounds", thread_id=thread, reason_code="ESCALATION")
+        self.escalations += 1
+        ruling = self._units_ruling(sim, task, "Dispatch and Incident Assessment disagree", thread, plan, counter)
+        if ruling:
+            self.unit_outcomes["ruling"] += 1
+            return ruling, "ResourceAllocation", thread
+        self.unit_outcomes["dispatch_plan_after_failed_ruling"] += 1
+        return plan, "Dispatch", thread
+
+    def _units_ruling(self, sim, task, note, thread=None, proposal=None, counter=None):
+        """The commander's unit plan (validated), or None."""
         task = task or self._unit_task(sim)
         if task is None:
-            return False
-        inc_ids = {r["id"] for r in task["incidents"]}
-        conflict = {"kind": "units", "note": note, "dispatch_proposal": [
-            {"incident_id": i, "ambulances": a, "teams": t} for i, a, t, _ in (proposal or [])]}
+            return None
+        conflict = {"kind": "units", "note": note, "dispatch_proposal": self._plan_json(proposal or []),
+                    "ia_counter": self._plan_json(counter or [])}
         out = self._run("ResourceAllocation", "ResourceAllocation", prompt("resource_allocation"), RulingOutput,
-                        {"task": "ruling", "kind": "units", "note": note, "dispatch_proposal": conflict["dispatch_proposal"],
-                         **task}, T.resource_allocation_tools(conflict))
+                        {"task": "ruling", **conflict, **task}, T.resource_allocation_tools(conflict),
+                        soft=lambda o: "; ".join(self._redirect_violations(
+                            self._valid_assignments(sim, o.unit_assignments, task), task)[:3]) or None)
         if out is None:
             self._fallback(sim, "ruling_units")
-            return False
-        ruling = self._valid_assignments(sim, out.unit_assignments, inc_ids)
-        for iid, ambs, teams, _ in ruling:
-            self.bus.send("ResourceAllocation", "CAD", "COMMIT", f"ruling: send {ambs + teams} to {iid}",
-                          incident_id=iid, payload={"ambulances": ambs, "teams": teams}, thread_id=thread,
-                          reason_code="HIGHER_PRIORITY")
-            sim.submit(AssignUnits(iid, ambs, teams, by="ResourceAllocation"))
-        if thread:
-            self.bus.send("CAD", "Dispatch", "INFORM", f"ruling executed: {out.rationale}", thread_id=thread)
-        return bool(ruling)
+            return None
+        ruling = self._valid_assignments(sim, out.unit_assignments, task)
+        if thread and ruling:
+            self.bus.send("ResourceAllocation", "Dispatch", "INFORM", f"ruling: {self._plan_text(ruling)}: {out.rationale}",
+                          thread_id=thread, reason_code="HIGHER_PRIORITY")
+        return ruling or None
 
-    # ------------------------------------------------------------------ Ⓐ redirect waiting units (full MA only)
     def _waiting_units(self, sim):
-        """Assigned ambulances that carry nobody. An incident keeps as many empty ambulances as it still needs trips
-        (the closest ones); the rest are surplus. A kept ambulance that is on scene while every patient left there is
-        still trapped is only waiting for the extrication: it may also be redirected, but the commander sees how long
-        the next patient is expected to stay trapped and weighs that against the call it would go to."""
+        """Assigned ambulances that carry nobody and could be moved to a more urgent incident:
+        - surplus: an incident keeps as many empty ambulances as it still needs trips (the closest ones);
+        - waiting_for_extrication: a kept ambulance on scene while every patient left there is still trapped; the
+          prompts show how long the next one is expected to stay trapped;
+        - en_route_to_less_urgent: a kept ambulance still driving to an incident without red patients or code E."""
         out = []
         for inc in sim.active_incidents():
             ambs, teams = sim.units_at(inc)
@@ -285,106 +481,30 @@ class MultiAgentPolicy:
                                                             PatientStatus.EXTRICATING, PatientStatus.READY)]
             trapped_only = inc.triaged and left and all(p.status in (PatientStatus.TRAPPED, PatientStatus.EXTRICATING)
                                                         for p in left)
+            urgent = self._urgent(sim, inc)
             busy = [t.busy_until - sim.t for t in teams if t.busy_until is not None and t.busy_until >= sim.t]
             for i, amb in enumerate(empty):
                 if i >= keep:
                     why = "surplus_on_scene" if amb.status.value == "on_scene" else "surplus_en_route"
                 elif trapped_only and amb.status.value == "on_scene":
                     why = "waiting_for_extrication"
+                elif amb.status.value == "en_route" and not urgent:
+                    why = "en_route_to_less_urgent"
                 else:
                     continue
                 out.append({"amb": amb, "why": why, "incident": inc,
                             "trapped_left": len(left) if why == "waiting_for_extrication" else 0,
                             "red_trapped": sum(p.true_color == Color.RED for p in left) if why == "waiting_for_extrication" else 0,
                             # minutes until the next trapped patient is free; None = no rescue team working yet
-                            "next_freed_in_min": min(busy) if busy and why == "waiting_for_extrication" else None})
+                            "next_freed_in_min": min(busy) if busy and why == "waiting_for_extrication" else None,
+                            "minutes_left": max(0, (amb.busy_until or sim.t) - sim.t) if amb.status.value == "en_route" else 0})
         return out
-
-    def _retask(self, sim):
-        if sim.idle_ambulances():
-            return
-        starving = [i for i in sim.active_incidents()
-                    if ambulances_short(sim, i) > 0 and not sim.units_at(i)[0]
-                    and (i.dispatch_code in ("E", "D") or self._counts(sim, i)["red"] > 0)]
-        waiting = self._waiting_units(sim)
-        if not starving or not waiting:
-            return
-        sig = (tuple(i.id for i in starving), tuple(w["amb"].id for w in waiting))
-        if sig == self._last_retask_sig:
-            return
-        self._last_retask_sig = sig
-        rows = []
-        for i in sorted(starving, key=lambda i: (i.priority or 99, i.t_call)):
-            c = self._counts(sim, i)
-            rows.append({"id": i.id, "priority": i.priority or 99, "dispatch_code": i.dispatch_code, "type": i.type, **c,
-                         "waited": sim.t - i.t_call, "ambulances_short": ambulances_short(sim, i), "needs_team": False,
-                         "team_candidates": [],
-                         "ambulance_candidates": [{
-                             "unit_id": w["amb"].id, "eta": sim.geo.travel_time(sim.position(w["amb"]), i.location),
-                             "als": w["amb"].als, "reassignable": True, "currently_at": w["incident"].id,
-                             "current_incident_priority": w["incident"].priority or 99, "why_free": w["why"],
-                             **({"trapped_left": w["trapped_left"], "red_trapped": w["red_trapped"],
-                                 "next_freed_in_min": w["next_freed_in_min"]} if w["why"] == "waiting_for_extrication" else {})}
-                             for w in sorted(waiting, key=lambda w: sim.geo.travel_time(sim.position(w["amb"]), i.location))]})
-        thread = self.bus.new_thread()
-        self.conflicts += 1
-        self.escalations += 1
-        self.bus.send("Dispatch", "ResourceAllocation", "REQUEST",
-                      f"no ambulance for urgent {[r['id'] for r in rows]}; units waiting elsewhere: "
-                      f"{[w['amb'].id for w in waiting]}", payload={"starving": [r["id"] for r in rows]},
-                      thread_id=thread, reason_code="HIGHER_PRIORITY")
-        conflict = {"kind": "units", "note": "redirect waiting units", "incidents": rows}
-        by_unit = {w["amb"].id: w for w in waiting}
-        prio = {r["id"]: r["priority"] for r in rows}
-
-        def role_rules(o: RulingOutput):
-            """Redirect rule of the resource_allocation prompt."""
-            bad = []
-            for a in o.unit_assignments:
-                for uid in a.ambulance_ids:
-                    w = by_unit.get(uid)
-                    if w is None or a.incident_id not in prio:
-                        continue
-                    if prio[a.incident_id] >= (w["incident"].priority or 99):
-                        bad.append(f"{uid}: {a.incident_id} is not more urgent than {w['incident'].id}")
-                    elif w["why"] == "waiting_for_extrication" and w["next_freed_in_min"] is not None \
-                            and w["next_freed_in_min"] <= 15:
-                        bad.append(f"{uid}: the next patient at {w['incident'].id} is freed in "
-                                   f"{w['next_freed_in_min']} min, so keep it there")
-            return "; ".join(bad[:3]) or None
-
-        out = self._run("ResourceAllocation", "ResourceAllocation", prompt("resource_allocation"), RulingOutput,
-                        {"task": "ruling", "kind": "units", "note": "no idle ambulance; you may redirect waiting units",
-                         "t": sim.t, "idle_ambulances": 0, "incidents": rows, "dispatch_proposal": []},
-                        T.resource_allocation_tools(conflict), soft=role_rules)
-        if out is None:
-            self._fallback(sim, "ruling_redirect")
-            return
-        allowed = {w["amb"].id for w in waiting}
-        used = set()
-        for a in out.unit_assignments:
-            if a.incident_id not in {r["id"] for r in rows}:
-                continue
-            for uid in a.ambulance_ids:
-                if uid in allowed and uid not in used:
-                    used.add(uid)
-                    res = sim.submit(ReassignUnit(uid, a.incident_id, by="ResourceAllocation"))
-                    if res.ok:
-                        self.redirects += 1
-                        self.bus.send("ResourceAllocation", "CAD", "COMMIT", f"redirect {uid} to {a.incident_id}",
-                                      incident_id=a.incident_id, payload={"ambulance_id": uid}, thread_id=thread,
-                                      reason_code="HIGHER_PRIORITY")
-        if not used:
-            self.bus.send("ResourceAllocation", "Dispatch", "REJECT", f"no redirect: {out.rationale}",
-                          thread_id=thread, reason_code="HIGHER_PRIORITY")
 
     def _rule_dispatch(self, sim):
         idle_a, idle_t = sim.idle_ambulances(), sim.idle_teams()
         for inc in sorted(sim.active_incidents(), key=lambda i: incident_rank(sim, i)):
-            teams = []
-            if needs_team(sim, inc) and idle_t:
-                teams = sorted(idle_t, key=lambda u: sim.geo.travel_time(u.location, inc.location))[:1]
-                idle_t = [u for u in idle_t if u not in teams]
+            teams = sorted(idle_t, key=lambda u: sim.geo.travel_time(u.location, inc.location))[:teams_short(sim, inc)]
+            idle_t = [u for u in idle_t if u not in teams]
             n = ambulances_short(sim, inc)
             ambs = sorted(idle_a, key=lambda u: sim.geo.travel_time(u.location, inc.location))[:n]
             idle_a = [u for u in idle_a if u not in ambs]
@@ -404,9 +524,9 @@ class MultiAgentPolicy:
         for hid in sim.board.ids:
             r = self.reports.get(hid)
             if r and sim.t - r["t"] < self.report_ttl and not self._material_change(sim, hid):
-                # keep the report but never let it exceed what the hospital can physically take now
+                # keep the hospital's own reserve, applied to what it can physically take now (so it can go up again)
                 lim = sim.board.intake_limits(hid, sim.t)
-                r["accept"] = {c: min(r["accept"][c], lim[c]) for c in COLORS}
+                r["accept"] = {c: 0 if r["divert"] else max(0, lim[c] - r["reserve"][c]) for c in COLORS}
                 continue
             h, b = sim.board.hospitals[hid], sim.board
             limits = b.intake_limits(hid, sim.t)
@@ -428,6 +548,7 @@ class MultiAgentPolicy:
             if out.divert:
                 accept = {c: 0 for c in COLORS}
             self.reports[hid] = {"t": sim.t, "hospital_id": hid, "accept": accept, "max_possible": limits,
+                                 "reserve": {c: limits[c] - accept[c] for c in COLORS}, "divert": out.divert,
                                  "reason_code": out.reason_code, "note": out.note,
                                  "request_nurses": max(0, out.request_nurses), "request_doctors": max(0, out.request_doctors),
                                  "pool_handled": False}
@@ -503,8 +624,18 @@ class MultiAgentPolicy:
         if not queue:
             return
         self._refresh_reports(sim)
-        items = {}
+        room = {hid: dict(r["accept"]) for hid, r in self.reports.items()}
+        rest = []
         for amb, load in queue:
+            opts = self._options(sim, amb, load)          # after the commits made just before in this loop
+            if self._outcome_neutral(load, opts):
+                self._commit_nearest(sim, amb, load, opts, room)
+            else:
+                rest.append((amb, load))
+        if not rest:
+            return
+        items = {}
+        for amb, load in rest:
             colors = {c: sum(p.true_color.value == c for p in load) for c in COLORS}
             items[amb.id] = {"amb": amb, "load": load, "colors": {c: n for c, n in colors.items() if n},
                              "has_red": colors["red"] > 0, "options": self._options(sim, amb, load),
@@ -564,7 +695,6 @@ class MultiAgentPolicy:
 
         final: dict[str, tuple[str, str]] = {}       # amb -> (hospital, decided_by)
         pending = dict(proposal)
-        room = {hid: dict(r["accept"]) for hid, r in self.reports.items()}
         rounds = 0
         for rnd in range(1, (self.max_rounds if self.negotiate else 1) + 1):
             if not pending:
@@ -615,6 +745,33 @@ class MultiAgentPolicy:
                             if o["capability"] >= 1 and admissible(sim, o["hospital_id"], v["load"])), None)
                 by = "nearest after rejection"
             self._commit(sim, v, hid, by, rounds)
+
+    @staticmethod
+    def _outcome_neutral(load, opts) -> bool:
+        """The hospital cannot change whether this load counts as served: green patients are served at any hospital
+        that can treat them, and a red patient is served nowhere when no specialty-matched hospital is reachable
+        inside the window, even one that is full right now (waiting for it to free up would be a real choice, so
+        that case stays with the agents). The nearest hospital then frees the ambulance soonest."""
+        if all(p.true_color == Color.GREEN for p in load):
+            return True
+        return any(p.true_color == Color.RED for p in load) and \
+            not any(o["capability"] == 2 and o["fits_window"] for o in opts)
+
+    def _commit_nearest(self, sim, amb, load, opts, room):
+        """Outcome-neutral load: the nearest hospital that can take it, within its reported limits when one is."""
+        need = {c: n for c in COLORS if (n := sum(p.true_color.value == c for p in load))}
+        ok = [o for o in opts if o["suitability"] != "cannot_take"]          # options are nearest first
+        pick = next((o for o in ok if all(room.get(o["hospital_id"], {}).get(c, 0) >= n for c, n in need.items())),
+                    ok[0] if ok else None)
+        hid = pick["hospital_id"] if pick else None
+        if hid:
+            for c, n in need.items():
+                room.setdefault(hid, {}).setdefault(c, 0)
+                room[hid][c] -= n
+        self.neutral_loads += 1
+        v = {"amb": amb, "load": load, "options": opts, "incident_id": load[0].incident_id,
+             "thread": self.bus.new_thread(), "colors": need}
+        self._commit(sim, v, hid, "nearest (outcome-neutral)", 0)
 
     def _admission_round(self, sim, items, pending, room, rnd):
         def room_ok(hid, need):
