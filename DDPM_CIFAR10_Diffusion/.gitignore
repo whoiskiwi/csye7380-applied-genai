@@ -1,0 +1,16 @@
+# Data (auto-downloaded by torchvision)
+data/
+
+# Checkpoints / large artifacts (re-created by running the notebook)
+*.pt
+*.pth
+
+# Notebook run logs
+*.log
+
+# Python / Jupyter
+__pycache__/
+.ipynb_checkpoints/
+
+# OS
+.DS_Store
