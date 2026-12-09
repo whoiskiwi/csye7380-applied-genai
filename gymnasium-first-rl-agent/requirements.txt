@@ -1,0 +1,5 @@
+gymnasium[classic-control]>=1.0
+numpy
+matplotlib
+tqdm
+jupyter
