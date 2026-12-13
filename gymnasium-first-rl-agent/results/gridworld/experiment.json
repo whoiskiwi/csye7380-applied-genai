@@ -1,0 +1,113 @@
+{
+  "grid_size": 5,
+  "coordinate_convention": "(row, column)",
+  "start": [
+    0,
+    0
+  ],
+  "goal": [
+    4,
+    4
+  ],
+  "obstacles": [
+    [
+      1,
+      1
+    ],
+    [
+      2,
+      2
+    ],
+    [
+      3,
+      3
+    ]
+  ],
+  "actions": {
+    "0": "Up",
+    "1": "Down",
+    "2": "Left",
+    "3": "Right"
+  },
+  "rewards": {
+    "goal": 10,
+    "valid_move": -1,
+    "obstacle": -5,
+    "boundary": -5
+  },
+  "max_episode_steps": 50,
+  "timeout_semantics": "external truncation at 50 actions; bootstrap across truncation",
+  "alpha": 0.1,
+  "gamma": 0.95,
+  "epsilon_start": 1.0,
+  "epsilon_min": 0.05,
+  "epsilon_decay": 0.995,
+  "training_budgets": [
+    500,
+    1000,
+    2000
+  ],
+  "training_seeds": [
+    42,
+    43,
+    44,
+    45,
+    46
+  ],
+  "evaluation_episodes_per_model": 100,
+  "evaluation_seed": 10000,
+  "evaluation_policy": "deterministic greedy argmax, no exploration or updates",
+  "optimal_steps": 8,
+  "optimal_return": 3,
+  "versions": {
+    "python": "3.13.1",
+    "gymnasium": "1.2.3",
+    "numpy": "2.3.1",
+    "matplotlib": "3.10.3"
+  },
+  "results": [
+    {
+      "success_rate": 1.0,
+      "mean_return": 3.0,
+      "mean_steps_to_goal": 8.0,
+      "mean_collisions": 0.0,
+      "optimal_route_rate": 1.0,
+      "training_episodes": 500,
+      "last100_train_return_mean": 0.8059999999999998,
+      "last100_train_return_std": 0.3200374978029918,
+      "eval_return_std_across_seeds": 0.0,
+      "final_epsilon": 0.08157186144027828
+    },
+    {
+      "success_rate": 1.0,
+      "mean_return": 3.0,
+      "mean_steps_to_goal": 8.0,
+      "mean_collisions": 0.0,
+      "optimal_route_rate": 1.0,
+      "training_episodes": 1000,
+      "last100_train_return_mean": 2.128,
+      "last100_train_return_std": 0.1404848746306876,
+      "eval_return_std_across_seeds": 0.0,
+      "final_epsilon": 0.05
+    },
+    {
+      "success_rate": 1.0,
+      "mean_return": 3.0,
+      "mean_steps_to_goal": 8.0,
+      "mean_collisions": 0.0,
+      "optimal_route_rate": 1.0,
+      "training_episodes": 2000,
+      "last100_train_return_mean": 2.002,
+      "last100_train_return_std": 0.26887915501206106,
+      "eval_return_std_across_seeds": 0.0,
+      "final_epsilon": 0.05
+    }
+  ],
+  "random_baseline": {
+    "success_rate": 0.24,
+    "mean_return": -111.51,
+    "mean_steps_to_goal": 32.458333333333336,
+    "mean_collisions": 17.09,
+    "optimal_route_rate": 0.0
+  }
+}
